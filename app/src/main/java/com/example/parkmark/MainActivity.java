@@ -39,6 +39,8 @@ import com.google.android.gms.location.CurrentLocationRequest;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
 import com.google.android.gms.tasks.CancellationTokenSource;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.io.File;
@@ -70,6 +72,7 @@ public class MainActivity extends AppCompatActivity {
     // A new parking session becomes current only after the registration form is confirmed.
     private final ActivityResultLauncher<Intent> parkingRegistration = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (repository == null || !hasAuthenticatedUser()) return;
                 if (result.getResultCode() == RESULT_OK) {
                     editingParking = false;
                     repository.refresh(error -> {
@@ -82,18 +85,23 @@ public class MainActivity extends AppCompatActivity {
     // Register activity results before creation so camera and permission results survive recreation.
     private final ActivityResultLauncher<String> notificationPermission = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), granted -> {
+                if (repository == null || !hasAuthenticatedUser()) return;
                 if (!granted) message("Reminders are saved, but Android notifications are off. Enable them in Reminder settings.");
                 repository.refresh(error -> { if (error != null) message("Could not refresh reminders."); });
             });
     private final ActivityResultLauncher<String[]> locationPermission = registerForActivityResult(
             new ActivityResultContracts.RequestMultiplePermissions(), result -> {
+                if (repository == null || !hasAuthenticatedUser()) return;
                 if (hasLocationPermission()) locate();
                 else message("Allow location access in Settings to update your parking location.");
             });
     private final ActivityResultLauncher<String[]> photoPicker = registerForActivityResult(
-            new ActivityResultContracts.OpenDocument(), uri -> { if (uri != null) savePhoto(uri); });
+            new ActivityResultContracts.OpenDocument(), uri -> {
+                if (repository != null && hasAuthenticatedUser() && uri != null) savePhoto(uri);
+            });
     private final ActivityResultLauncher<Uri> camera = registerForActivityResult(
             new ActivityResultContracts.TakePicture(), success -> {
+                if (repository == null || !hasAuthenticatedUser()) return;
                 if (success && cameraFile != null) savePhoto(Uri.fromFile(cameraFile));
                 else if (cameraFile != null) cameraFile.delete();
             });
@@ -101,6 +109,10 @@ public class MainActivity extends AppCompatActivity {
     // Observe database snapshots; all four pages read the same persistent parking state.
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!hasAuthenticatedUser()) {
+            redirectToLogin();
+            return;
+        }
         androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
                 .setAppearanceLightNavigationBars(true);
         repository = ParkRepository.get(this);
@@ -534,10 +546,42 @@ public class MainActivity extends AppCompatActivity {
     // Shared menu for every main screen.
     private void showMenu(View anchor) {
         PopupMenu menu = new PopupMenu(this, anchor);
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user != null && user.getEmail() != null) {
+            menu.getMenu().add(user.getEmail()).setEnabled(false);
+        }
         menu.getMenu().add("Parking history").setOnMenuItemClickListener(item -> { history(); return true; });
         menu.getMenu().add("Reminder settings").setOnMenuItemClickListener(item -> { alerts.settings(); return true; });
+        menu.getMenu().add("Sign out").setOnMenuItemClickListener(item -> {
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle("Sign out?")
+                    .setMessage("You will need to sign in again to access ParkMark.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Sign out", (dialog, which) -> signOut())
+                    .show();
+            return true;
+        });
         menu.show();
     }
+
+    private boolean hasAuthenticatedUser() {
+        return FirebaseAuth.getInstance().getCurrentUser() != null;
+    }
+
+    private void signOut() {
+        persistDetails();
+        FirebaseAuth.getInstance().signOut();
+        redirectToLogin();
+    }
+
+    private void redirectToLogin() {
+        if (isFinishing()) return;
+        Intent intent = new Intent(this, LoginActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
+    }
+
     // List current and previous parking sessions.
     private void history() {
         if (state == null || state.locations.isEmpty()) { message("No parking history yet."); return; }
@@ -617,9 +661,22 @@ public class MainActivity extends AppCompatActivity {
     private final Runnable ticker = new Runnable() {
         @Override public void run() { updateClock(); handler.postDelayed(this, 1000); }
     };
-    @Override protected void onStart() { super.onStart(); parkingMap.start(); }
+    @Override protected void onStart() {
+        super.onStart();
+        if (!hasAuthenticatedUser()) {
+            redirectToLogin();
+            return;
+        }
+        if (parkingMap != null) parkingMap.start();
+    }
     @Override protected void onResume() {
-        super.onResume(); parkingMap.resume(); handler.removeCallbacks(ticker); handler.post(ticker);
+        super.onResume();
+        if (!hasAuthenticatedUser()) {
+            redirectToLogin();
+            return;
+        }
+        if (parkingMap == null || repository == null || isFinishing()) return;
+        parkingMap.resume(); handler.removeCallbacks(ticker); handler.post(ticker);
         repository.refresh(error -> { if (error != null) message("Could not refresh parking data."); });
     }
     // Ask for notification permission on Android 13 and later.
@@ -631,28 +688,38 @@ public class MainActivity extends AppCompatActivity {
     // Open Alerts when the user taps a reminder.
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent); setIntent(intent);
+        if (!hasAuthenticatedUser()) {
+            redirectToLogin();
+            return;
+        }
+        if (parkingMap == null || repository == null) return;
         if (intent.getBooleanExtra("openAlerts", false)) showPage(R.id.navTimer);
     }
     // Save edits and pause the countdown and map.
-    @Override protected void onPause() { persistDetails(); handler.removeCallbacks(ticker); parkingMap.pause(); super.onPause(); }
+    @Override protected void onPause() {
+        if (hasAuthenticatedUser()) persistDetails();
+        handler.removeCallbacks(ticker);
+        if (parkingMap != null) parkingMap.pause();
+        super.onPause();
+    }
     // Cancel location requests when this screen leaves view.
     @Override protected void onStop() {
         locationGeneration++;
         if (locationRequest != null) locationRequest.cancel();
         locating = false;
-        parkingMap.stop(); super.onStop();
+        if (parkingMap != null) parkingMap.stop(); super.onStop();
     }
     // Release callbacks, GPS requests, and the map.
     @Override protected void onDestroy() {
         handler.removeCallbacks(ticker);
         if (locationRequest != null) locationRequest.cancel();
-        parkingMap.destroy();
+        if (parkingMap != null) parkingMap.destroy();
         super.onDestroy();
     }
-    @Override public void onLowMemory() { super.onLowMemory(); parkingMap.lowMemory(); }
+    @Override public void onLowMemory() { super.onLowMemory(); if (parkingMap != null) parkingMap.lowMemory(); }
     // Remember the current tab and editor when Android recreates the screen.
     @Override protected void onSaveInstanceState(Bundle out) {
-        persistDetails();
+        if (hasAuthenticatedUser()) persistDetails();
         out.putBoolean("editingParking", editingParking);
         out.putInt("tab", currentTab); out.putLong("photoLocation", photoLocationId); out.putBoolean("newParking", newParking);
         if (cameraFile != null) out.putString("cameraFile", cameraFile.getAbsolutePath());

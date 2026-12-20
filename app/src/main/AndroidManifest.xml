@@ -18,11 +18,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.ParkMark">
 
+        <!-- Google Maps API -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}" />
 
-        <!-- Share a temporary camera destination without exposing other private files. -->
+        <!-- Camera file provider -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
@@ -35,7 +36,7 @@
 
         </provider>
 
-        <!-- Restore saved alarms after reboot, app upgrades, or clock/permission changes. -->
+        <!-- Parking reminders -->
         <receiver
             android:name=".reminders.ReminderReceiver"
             android:exported="false">
@@ -65,6 +66,12 @@
         <!-- Account registration screen -->
         <activity
             android:name=".SignUpActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Password recovery screen -->
+        <activity
+            android:name=".ForgotPasswordActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 

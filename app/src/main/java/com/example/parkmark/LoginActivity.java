@@ -33,25 +33,52 @@ public class LoginActivity extends AppCompatActivity {
                 findViewById(R.id.main), (v, insets) -> {
                     Insets bars = insets.getInsets(
                             WindowInsetsCompat.Type.systemBars());
-                    v.setPadding(bars.left, bars.top,
-                            bars.right, bars.bottom);
+
+                    v.setPadding(
+                            bars.left,
+                            bars.top,
+                            bars.right,
+                            bars.bottom
+                    );
+
                     return insets;
                 });
 
+        // Initialize Firebase Authentication
         auth = FirebaseAuth.getInstance();
 
+        // Connect XML elements
         editEmail = findViewById(R.id.editEmail);
         editPassword = findViewById(R.id.editPassword);
         buttonLogin = findViewById(R.id.buttonLogin);
 
+        // Sign in
         buttonLogin.setOnClickListener(v -> loginUser());
 
+        // Open sign up screen
         findViewById(R.id.buttonCreateAccount)
                 .setOnClickListener(v -> {
                     Intent intent = new Intent(
                             LoginActivity.this,
                             SignUpActivity.class
                     );
+
+                    startActivity(intent);
+                });
+
+        // Open forgot password screen
+        findViewById(R.id.textForgotPassword)
+                .setOnClickListener(v -> {
+                    Intent intent = new Intent(
+                            LoginActivity.this,
+                            ForgotPasswordActivity.class
+                    );
+
+                    intent.putExtra(
+                            "email",
+                            editEmail.getText().toString().trim()
+                    );
+
                     startActivity(intent);
                 });
     }
@@ -60,7 +87,7 @@ public class LoginActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
 
-        // Check whether the user is already signed in
+        // Keep the user signed in
         if (auth.getCurrentUser() != null) {
             openMainActivity();
         }
@@ -71,29 +98,40 @@ public class LoginActivity extends AppCompatActivity {
         String email = editEmail.getText().toString().trim();
         String password = editPassword.getText().toString();
 
+        // Validate email
         if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
             editEmail.setError("Enter a valid email address");
+            editEmail.requestFocus();
             return;
         }
 
+        // Validate password
         if (password.isEmpty()) {
             editPassword.setError("Enter your password");
+            editPassword.requestFocus();
             return;
         }
 
+        // Prevent multiple login requests
         buttonLogin.setEnabled(false);
 
+        // Authenticate user
         auth.signInWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
 
                     buttonLogin.setEnabled(true);
 
                     if (task.isSuccessful()) {
+
                         openMainActivity();
+
                     } else {
-                        Toast.makeText(this,
+
+                        Toast.makeText(
+                                this,
                                 "Unable to sign in. Check your credentials and connection.",
-                                Toast.LENGTH_LONG).show();
+                                Toast.LENGTH_LONG
+                        ).show();
                     }
                 });
     }
@@ -105,8 +143,10 @@ public class LoginActivity extends AppCompatActivity {
                 MainActivity.class
         );
 
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        intent.setFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK
+                        | Intent.FLAG_ACTIVITY_CLEAR_TASK
+        );
 
         startActivity(intent);
         finish();
