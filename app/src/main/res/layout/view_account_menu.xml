@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    app:cardBackgroundColor="#FFFFFF"
+    app:cardCornerRadius="20dp"
+    app:cardElevation="0dp"
+    app:strokeWidth="0dp">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fillViewport="false"
+        android:overScrollMode="ifContentScrolls">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="50dp"
+                    android:layout_height="50dp"
+                    android:background="@drawable/bg_location_circle"
+                    android:src="@drawable/ic_location"
+                    android:padding="13dp"
+                    android:scaleType="fitCenter"
+                    android:importantForAccessibility="no"
+                    app:tint="@color/black" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="12dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="ParkMark"
+                        android:textColor="#1B1B1B"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/accountMenuEmail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:textColor="#666666"
+                        android:textSize="14sp"
+                        android:ellipsize="end"
+                        android:maxLines="2" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="22dp"
+                android:layout_marginBottom="14dp"
+                android:background="#E3E3E3" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/accountMenuHome"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="start|center_vertical"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="Home"
+                android:textAllCaps="false"
+                android:textSize="16sp"
+                android:letterSpacing="0"
+                android:textColor="#1B1B1B"
+                android:textStyle="normal"
+                app:backgroundTint="#00FFFFFF"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/ic_home"
+                app:iconGravity="start"
+                app:iconPadding="12dp"
+                app:iconSize="21dp"
+                app:iconTint="#1B1B1B" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/accountMenuParking"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="start|center_vertical"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="Current parking"
+                android:textAllCaps="false"
+                android:textSize="16sp"
+                android:letterSpacing="0"
+                android:textColor="#1B1B1B"
+                android:textStyle="normal"
+                app:backgroundTint="#00FFFFFF"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/ic_car"
+                app:iconGravity="start"
+                app:iconPadding="12dp"
+                app:iconSize="21dp"
+                app:iconTint="#1B1B1B" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/accountMenuAlerts"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="start|center_vertical"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="Parking alerts"
+                android:textAllCaps="false"
+                android:textSize="16sp"
+                android:letterSpacing="0"
+                android:textColor="#1B1B1B"
+                android:textStyle="normal"
+                app:backgroundTint="#00FFFFFF"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/ic_timer"
+                app:iconGravity="start"
+                app:iconPadding="12dp"
+                app:iconSize="21dp"
+                app:iconTint="#1B1B1B" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/accountMenuMap"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="start|center_vertical"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="Map"
+                android:textAllCaps="false"
+                android:textSize="16sp"
+                android:letterSpacing="0"
+                android:textColor="#1B1B1B"
+                android:textStyle="normal"
+                app:backgroundTint="#00FFFFFF"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/ic_map"
+                app:iconGravity="start"
+                app:iconPadding="12dp"
+                app:iconSize="21dp"
+                app:iconTint="#1B1B1B" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/accountMenuSettings"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="start|center_vertical"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="Settings"
+                android:textAllCaps="false"
+                android:textSize="16sp"
+                android:letterSpacing="0"
+                android:textColor="#1B1B1B"
+                android:textStyle="normal"
+                app:backgroundTint="#00FFFFFF"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/ic_account_menu_settings"
+                app:iconGravity="start"
+                app:iconPadding="12dp"
+                app:iconSize="21dp"
+                app:iconTint="#1B1B1B" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="14dp"
+                android:layout_marginBottom="14dp"
+                android:background="#E3E3E3" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/accountMenuSignOut"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="start|center_vertical"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="Sign out"
+                android:textAllCaps="false"
+                android:textSize="16sp"
+                android:letterSpacing="0"
+                android:textColor="#A84F00"
+                android:textStyle="bold"
+                app:backgroundTint="#FFF0DE"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/ic_account_menu_logout"
+                app:iconGravity="start"
+                app:iconPadding="12dp"
+                app:iconSize="21dp"
+                app:iconTint="#A84F00" />
+
+        </LinearLayout>
+    </ScrollView>
+</com.google.android.material.card.MaterialCardView>

@@ -1,6 +1,12 @@
 package com.example.parkmark;
 
 import android.Manifest;
+import android.app.Dialog;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.view.Gravity;
+import android.view.Window;
+import android.view.WindowManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.ClipData;
@@ -22,7 +28,6 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.PopupMenu;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
@@ -543,25 +548,79 @@ public class MainActivity extends AppCompatActivity {
                         })).show();
     }
 
-    // Shared menu for every main screen.
+    // Shared account and navigation panel for every main screen.
     private void showMenu(View anchor) {
-        PopupMenu menu = new PopupMenu(this, anchor);
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-        if (user != null && user.getEmail() != null) {
-            menu.getMenu().add(user.getEmail()).setEnabled(false);
+        if (user == null) {
+            redirectToLogin();
+            return;
         }
-        menu.getMenu().add("Parking history").setOnMenuItemClickListener(item -> { history(); return true; });
-        menu.getMenu().add("Reminder settings").setOnMenuItemClickListener(item -> { alerts.settings(); return true; });
-        menu.getMenu().add("Sign out").setOnMenuItemClickListener(item -> {
+
+        Dialog menu = new Dialog(this);
+        menu.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        menu.setContentView(R.layout.view_account_menu);
+        menu.setCancelable(true);
+        menu.setCanceledOnTouchOutside(true);
+
+        TextView email = menu.findViewById(R.id.accountMenuEmail);
+        email.setText(user.getEmail() == null ? "" : user.getEmail());
+
+        bindMenuTab(menu, R.id.accountMenuHome, R.id.navHome);
+        bindMenuTab(menu, R.id.accountMenuParking, R.id.navParking);
+        bindMenuTab(menu, R.id.accountMenuAlerts, R.id.navTimer);
+        bindMenuTab(menu, R.id.accountMenuMap, R.id.navMap);
+
+        menu.findViewById(R.id.accountMenuSettings).setOnClickListener(v -> {
+            menu.dismiss();
+            showAccountSettings();
+        });
+
+        menu.findViewById(R.id.accountMenuSignOut).setOnClickListener(v -> {
+            menu.dismiss();
             new MaterialAlertDialogBuilder(this)
                     .setTitle("Sign out?")
                     .setMessage("You will need to sign in again to access ParkMark.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Sign out", (dialog, which) -> signOut())
                     .show();
-            return true;
         });
+
         menu.show();
+
+        Window window = menu.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.setDimAmount(0.35f);
+            float density = getResources().getDisplayMetrics().density;
+            int inset = Math.round(12 * density);
+            int width = Math.min(Math.round(320 * density),
+                    getResources().getDisplayMetrics().widthPixels - inset * 2);
+            window.setGravity(Gravity.TOP | Gravity.START);
+            WindowManager.LayoutParams params = window.getAttributes();
+            params.x = inset;
+            params.y = inset;
+            window.setAttributes(params);
+            window.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    private void bindMenuTab(Dialog menu, int menuItemId, int tabId) {
+        menu.findViewById(menuItemId).setOnClickListener(v -> {
+            menu.dismiss();
+            if (currentTab != tabId) showPage(tabId);
+        });
+    }
+
+    private void showAccountSettings() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Settings")
+                .setItems(new String[]{"Parking history", "Reminder settings"}, (dialog, which) -> {
+                    if (which == 0) history();
+                    else alerts.settings();
+                })
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     private boolean hasAuthenticatedUser() {
