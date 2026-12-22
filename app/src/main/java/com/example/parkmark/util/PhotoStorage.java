@@ -56,11 +56,19 @@ public final class PhotoStorage {
         return rotated;
     }
 
-    public static String importPhoto(Context context, Uri uri) throws IOException {
+    public static String importPhoto(
+            Context context,
+            Uri uri,
+            String accountKey
+    ) throws IOException {
         Bitmap bitmap = decode(context, uri.toString(), 1600);
-        File directory = new File(context.getFilesDir(), "photos");
+        File directory = new File(
+                context.getFilesDir(),
+                "photos/" + accountKey
+        );
         if (!directory.exists() && !directory.mkdirs()) throw new IOException("Cannot create photo folder");
-        String path = "photos/" + UUID.randomUUID() + ".jpg";
+        String path = "photos/" + accountKey + "/"
+                + UUID.randomUUID() + ".jpg";
         File file = new File(context.getFilesDir(), path);
         try (FileOutputStream output = new FileOutputStream(file)) {
             if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output)) throw new IOException("Cannot save photo");
@@ -72,5 +80,37 @@ public final class PhotoStorage {
     // Remove only app-owned files; never delete an image from the user's gallery.
     public static void delete(Context context, String path) {
         if (path.startsWith("photos/") && !path.contains("..")) new File(context.getFilesDir(), path).delete();
+    }
+
+    public static void deleteAccountPhotos(
+            Context context,
+            String accountKey
+    ) throws IOException {
+
+        File directory = new File(
+                context.getFilesDir(),
+                "photos/" + accountKey
+        );
+
+        if (!directory.exists()) {
+            return;
+        }
+
+        File[] files = directory.listFiles();
+
+        if (files == null) {
+            throw new IOException("Cannot read account photos");
+        }
+
+        for (File file : files) {
+
+            if (!file.isFile() || !file.delete()) {
+                throw new IOException("Cannot delete account photo");
+            }
+        }
+
+        if (!directory.delete()) {
+            throw new IOException("Cannot delete photo directory");
+        }
     }
 }

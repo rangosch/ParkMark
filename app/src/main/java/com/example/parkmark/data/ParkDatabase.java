@@ -1,34 +1,86 @@
 package com.example.parkmark.data;
 
 import android.content.Context;
+import android.util.Base64;
+
 import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
 import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
-// A single database enforces the USER, LOCATION, PHOTO, TIMER, and PERMIT relationships.
-@Database(entities = {UserProfile.class, ParkingLocation.class, ParkingPhoto.class,
-        ParkingTimer.class, ParkingPermit.class}, version = 2, exportSchema = true)
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+@Database(
+        entities = {
+                UserProfile.class,
+                ParkingLocation.class,
+                ParkingPhoto.class,
+                ParkingTimer.class,
+                ParkingPermit.class
+        },
+        version = 2,
+        exportSchema = true
+)
 public abstract class ParkDatabase extends RoomDatabase {
-    // Keep every existing parking record and its photos when adding the separate garage name.
-    public static final Migration MIGRATION_1_2 = new Migration(1, 2) {
-        @Override public void migrate(SupportSQLiteDatabase database) {
-            database.execSQL("ALTER TABLE parking_locations ADD COLUMN garageName TEXT NOT NULL DEFAULT ''");
-        }
-    };
-    private static volatile ParkDatabase instance;
+
+    private static final Map<String, ParkDatabase> databases =
+            new HashMap<>();
+
+    public static final Migration MIGRATION_1_2 =
+            new Migration(1, 2) {
+
+                @Override
+                public void migrate(SupportSQLiteDatabase database) {
+                    database.execSQL(
+                            "ALTER TABLE parking_locations ADD COLUMN garageName TEXT NOT NULL DEFAULT ''"
+                    );
+                }
+            };
+
     public abstract ParkDao dao();
 
+    public static String accountKey(String uid) {
+        return Base64.encodeToString(
+                uid.getBytes(StandardCharsets.UTF_8),
+                Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING
+        );
+    }
+
     public static ParkDatabase get(Context context) {
-        if (instance == null) {
-            synchronized (ParkDatabase.class) {
-                if (instance == null) {
-                    instance = Room.databaseBuilder(context.getApplicationContext(),
-                            ParkDatabase.class, "parkmark.db").addMigrations(MIGRATION_1_2).build();
-                }
-            }
+
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null || !user.isEmailVerified()) {
+            throw new IllegalStateException("No verified user");
         }
-        return instance;
+
+        return getForUser(context, user.getUid());
+    }
+
+    public static synchronized ParkDatabase getForUser(
+            Context context, String uid) {
+
+        ParkDatabase database = databases.get(uid);
+
+        if (database == null) {
+
+            database = Room.databaseBuilder(
+                            context.getApplicationContext(),
+                            ParkDatabase.class,
+                            "parkmark_" + accountKey(uid) + ".db"
+                    )
+                    .addMigrations(MIGRATION_1_2)
+                    .build();
+
+            databases.put(uid, database);
+        }
+
+        return database;
     }
 }
