@@ -51,6 +51,12 @@
 
         </receiver>
 
+        <activity
+            android:name=".DeleteAccountActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Parking registration screen -->
         <activity
             android:name=".ParkingRegistrationActivity"

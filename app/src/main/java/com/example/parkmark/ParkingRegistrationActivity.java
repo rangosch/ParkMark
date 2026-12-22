@@ -238,12 +238,20 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         Submission pending = submission;
         pending.result.setValue(null); pending.saving = true; busy(true);
         android.content.Context context = getApplicationContext();
+        final ParkRepository accountRepository;
+        try {
+            accountRepository = ParkRepository.get(context);
+        } catch (IllegalStateException error) {
+            pending.saving = false;
+            pending.result.setValue(false);
+            busy(false);
+            return;
+        }
         ParkRepository.IO.execute(() -> {
             ArrayList<String> copies = new ArrayList<>();
             try {
-                for (String source : selected) copies.add(PhotoStorage.importPhoto(context, Uri.parse(source)));
-                ParkRepository.get(context).change(dao -> {
-                    LegacyParkingImporter.migrate(dao, context.getSharedPreferences("ParkMarkParking", MODE_PRIVATE));
+                for (String source : selected) copies.add(PhotoStorage.importPhoto(context, Uri.parse(source), accountRepository.getAccountKey()));
+                accountRepository.change(dao -> {
                     dao.endCurrent();
                     parking.id = dao.insertLocation(parking);
                     for (String path : copies) {
@@ -254,7 +262,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                 }, error -> {
                     if (error != null) for (String path : copies) PhotoStorage.delete(context, path);
                     pending.saving = false; pending.result.setValue(error == null);
-                    if (error == null) resolveAddress(context, parking);
+                    if (error == null) resolveAddress(context, parking, accountRepository);
                 });
             } catch (Exception error) {
                 for (String path : copies) PhotoStorage.delete(context, path);
@@ -267,7 +275,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
 
     // Reverse geocoding is optional and never blocks the final save or replaces newer coordinates.
     @SuppressWarnings("deprecation")
-    private static void resolveAddress(android.content.Context context, ParkingLocation parking) {
+    private static void resolveAddress(android.content.Context context, ParkingLocation parking, ParkRepository accountRepository) {
         GEOCODING.execute(() -> {
             try {
                 List<Address> addresses = new Geocoder(context, Locale.getDefault())
@@ -275,7 +283,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                 if (addresses == null || addresses.isEmpty()) return;
                 String address = addresses.get(0).getAddressLine(0);
                 if (address == null) return;
-                ParkRepository.get(context).change(dao -> {
+                accountRepository.change(dao -> {
                     ParkingLocation saved = dao.location(parking.id);
                     if (saved != null && saved.latitude == parking.latitude && saved.longitude == parking.longitude) {
                         saved.address = address; dao.updateLocation(saved);

@@ -461,9 +461,9 @@ public class MainActivity extends AppCompatActivity {
         long locationId = photoLocationId;
         if (locationId <= 0) return;
         File pendingCamera = cameraFile;
-        PHOTOS.execute(() -> {
+        ParkRepository.IO.execute(() -> {
             try {
-                String path = PhotoStorage.importPhoto(getApplicationContext(), uri);
+                String path = PhotoStorage.importPhoto(getApplicationContext(), uri, repository.getAccountKey());
                 repository.change(dao -> {
                     if (dao.location(locationId) == null) throw new IllegalStateException("Parking no longer exists");
                     ParkingPhoto photo = new ParkingPhoto();
@@ -588,11 +588,7 @@ public class MainActivity extends AppCompatActivity {
                 .setOnClickListener(v -> {
                     menu.dismiss();
 
-                    new MaterialAlertDialogBuilder(this)
-                            .setTitle("Delete account")
-                            .setMessage("Account deletion is not available yet.")
-                            .setPositiveButton("Close", null)
-                            .show();
+                    startActivity(new Intent(this, DeleteAccountActivity.class));
                 });
 
         // Sign out
@@ -645,15 +641,23 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-        private boolean hasAuthenticatedUser() {
+    private boolean hasAuthenticatedUser() {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-        return user != null && user.isEmailVerified();
+        return user != null && user.isEmailVerified()
+                && (repository == null || repository.ownsCurrentUser());
     }
 
     private void signOut() {
         persistDetails();
-        FirebaseAuth.getInstance().signOut();
-        redirectToLogin();
+        repository.prepareSignOut(error -> {
+            if (error != null) {
+                message("Could not sign out. Please try again.");
+                return;
+            }
+            if (repository.ownsCurrentUser()) FirebaseAuth.getInstance().signOut();
+            repository.releaseAccount();
+            redirectToLogin();
+        });
     }
 
     private void redirectToLogin() {
@@ -685,7 +689,7 @@ public class MainActivity extends AppCompatActivity {
     // Read historical photos without making an old parking session current again.
     private void historyPhotos(long locationId) {
         ParkRepository.IO.execute(() -> {
-            List<ParkingPhoto> photos = ParkDatabase.get(this).dao().photos(locationId);
+            List<ParkingPhoto> photos = repository.dao().photos(locationId);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 if (photos.isEmpty()) { message("This parking session has no photos."); return; }
