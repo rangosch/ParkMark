@@ -624,7 +624,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private boolean hasAuthenticatedUser() {
-        return FirebaseAuth.getInstance().getCurrentUser() != null;
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        return user != null && user.isEmailVerified();
     }
 
     private void signOut() {

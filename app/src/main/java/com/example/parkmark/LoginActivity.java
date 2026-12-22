@@ -9,11 +9,13 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.graphics.Insets;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 public class LoginActivity extends AppCompatActivity {
 
@@ -31,6 +33,7 @@ public class LoginActivity extends AppCompatActivity {
 
         ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(R.id.main), (v, insets) -> {
+
                     Insets bars = insets.getInsets(
                             WindowInsetsCompat.Type.systemBars());
 
@@ -44,20 +47,18 @@ public class LoginActivity extends AppCompatActivity {
                     return insets;
                 });
 
-        // Initialize Firebase Authentication
         auth = FirebaseAuth.getInstance();
 
-        // Connect XML elements
         editEmail = findViewById(R.id.editEmail);
         editPassword = findViewById(R.id.editPassword);
         buttonLogin = findViewById(R.id.buttonLogin);
 
-        // Sign in
         buttonLogin.setOnClickListener(v -> loginUser());
 
         // Open sign up screen
         findViewById(R.id.buttonCreateAccount)
                 .setOnClickListener(v -> {
+
                     Intent intent = new Intent(
                             LoginActivity.this,
                             SignUpActivity.class
@@ -69,6 +70,7 @@ public class LoginActivity extends AppCompatActivity {
         // Open forgot password screen
         findViewById(R.id.textForgotPassword)
                 .setOnClickListener(v -> {
+
                     Intent intent = new Intent(
                             LoginActivity.this,
                             ForgotPasswordActivity.class
@@ -87,9 +89,18 @@ public class LoginActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
 
-        // Keep the user signed in
-        if (auth.getCurrentUser() != null) {
-            openMainActivity();
+        if (!buttonLogin.isEnabled()) {
+            return;
+        }
+
+        FirebaseUser user = auth.getCurrentUser();
+
+        if (user != null) {
+            if (user.isEmailVerified()) {
+                openMainActivity();
+            } else {
+                auth.signOut();
+            }
         }
     }
 
@@ -112,28 +123,90 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        // Prevent multiple login requests
         buttonLogin.setEnabled(false);
 
         // Authenticate user
         auth.signInWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
 
-                    buttonLogin.setEnabled(true);
+                    if (!task.isSuccessful()) {
+                        buttonLogin.setEnabled(true);
 
-                    if (task.isSuccessful()) {
-
-                        openMainActivity();
-
-                    } else {
-
-                        Toast.makeText(
-                                this,
+                        Toast.makeText(this,
                                 "Unable to sign in. Check your credentials and connection.",
-                                Toast.LENGTH_LONG
-                        ).show();
+                                Toast.LENGTH_LONG).show();
+
+                        return;
                     }
+
+                    FirebaseUser user = auth.getCurrentUser();
+
+                    if (user == null) {
+                        auth.signOut();
+                        buttonLogin.setEnabled(true);
+                        return;
+                    }
+
+                    // Refresh account information
+                    user.reload().addOnCompleteListener(this, reloadTask -> {
+
+                        if (!reloadTask.isSuccessful()) {
+                            auth.signOut();
+                            buttonLogin.setEnabled(true);
+
+                            Toast.makeText(this,
+                                    "Unable to verify account status. Please try again.",
+                                    Toast.LENGTH_LONG).show();
+
+                            return;
+                        }
+
+                        // Check email verification
+                        if (user.isEmailVerified()) {
+                            openMainActivity();
+                        } else {
+                            showVerificationDialog(user);
+                        }
+                    });
                 });
+    }
+
+    private void showVerificationDialog(FirebaseUser user) {
+
+        new AlertDialog.Builder(this)
+                .setTitle("Verify your email")
+                .setMessage("Please verify your email address before signing in. Check your inbox and spam folder.")
+                .setCancelable(false)
+
+                .setPositiveButton("Resend email", (dialog, which) -> {
+
+                    user.sendEmailVerification()
+                            .addOnCompleteListener(this, task -> {
+
+                                if (task.isSuccessful()) {
+
+                                    Toast.makeText(this,
+                                            "Verification email sent!",
+                                            Toast.LENGTH_LONG).show();
+
+                                } else {
+
+                                    Toast.makeText(this,
+                                            "Unable to resend email. Please try again later.",
+                                            Toast.LENGTH_LONG).show();
+                                }
+
+                                auth.signOut();
+                                buttonLogin.setEnabled(true);
+                            });
+                })
+
+                .setNegativeButton("Back to login", (dialog, which) -> {
+                    auth.signOut();
+                    buttonLogin.setEnabled(true);
+                })
+
+                .show();
     }
 
     private void openMainActivity() {

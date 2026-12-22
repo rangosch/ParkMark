@@ -13,6 +13,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.graphics.Insets;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 public class SignUpActivity extends AppCompatActivity {
 
@@ -81,23 +82,45 @@ public class SignUpActivity extends AppCompatActivity {
         auth.createUserWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
 
-                    buttonSignUp.setEnabled(true);
-
-                    if (task.isSuccessful()) {
-
-                        Toast.makeText(this,
-                                "Account created successfully!",
-                                Toast.LENGTH_SHORT).show();
-
-                        auth.signOut();
-                        finish();
-
-                    } else {
+                    if (!task.isSuccessful()) {
+                        buttonSignUp.setEnabled(true);
 
                         Toast.makeText(this,
                                 "Unable to create account. Please try again.",
                                 Toast.LENGTH_LONG).show();
+
+                        return;
                     }
+
+                    FirebaseUser user = auth.getCurrentUser();
+
+                    if (user == null) {
+                        auth.signOut();
+                        buttonSignUp.setEnabled(true);
+                        return;
+                    }
+
+                    // Send verification email
+                    user.sendEmailVerification()
+                            .addOnCompleteListener(this, verificationTask -> {
+
+                                if (verificationTask.isSuccessful()) {
+
+                                    Toast.makeText(this,
+                                            "Account created! Please check your email to verify your account.",
+                                            Toast.LENGTH_LONG).show();
+
+                                } else {
+
+                                    Toast.makeText(this,
+                                            "Account created, but the verification email could not be sent. Please sign in to resend it.",
+                                            Toast.LENGTH_LONG).show();
+                                }
+
+                                auth.signOut();
+                                buttonSignUp.setEnabled(true);
+                                finish();
+                            });
                 });
     }
 }
