@@ -27,6 +27,7 @@ import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import com.example.parkmark.data.*;
 import com.example.parkmark.util.PhotoStorage;
+import com.example.parkmark.util.ParkingNotesAi;
 import com.google.android.gms.location.CurrentLocationRequest;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
@@ -51,7 +52,23 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
     // Keep a pending commit alive across activity recreation and prevent duplicate saves.
     public static class Submission extends ViewModel {
         public boolean saving;
+        public boolean generatingNotes;
+        public final MutableLiveData<AiResult> aiResult = new MutableLiveData<>();
         public final MutableLiveData<Boolean> result = new MutableLiveData<>();
+    }
+
+    public static class AiResult {
+        final ParkRepository repository;
+        final ArrayList<String> photos;
+        final String notes;
+        final ParkingNotesAi.Result suggestion;
+
+        AiResult(ParkRepository repository, ArrayList<String> photos, String notes, ParkingNotesAi.Result suggestion) {
+            this.repository = repository;
+            this.photos = photos;
+            this.notes = notes;
+            this.suggestion = suggestion;
+        }
     }
 
     private final ActivityResultLauncher<String[]> permission = registerForActivityResult(
@@ -99,6 +116,8 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         });
         findViewById(R.id.takePhotoButton).setOnClickListener(v -> takePhoto());
         findViewById(R.id.saveNotesButton).setOnClickListener(v -> save());
+        findViewById(R.id.generateNotesButton).setVisibility(View.VISIBLE);
+        findViewById(R.id.generateNotesButton).setOnClickListener(v -> confirmAiNotes());
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { cancel(); }
         });
@@ -115,6 +134,40 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
             if (success == null) return;
             if (success) { setResult(RESULT_OK); finish(); }
             else { message("Could not save parking. Your previous parking was kept. Please try again."); busy(false); }
+        });
+        submission.aiResult.observe(this, result -> {
+            updateAiButton();
+            if (result == null) return;
+            submission.aiResult.setValue(null);
+            if (isFinishing() || submission.saving || !result.repository.isAvailableForAi()) return;
+            if (!sources.equals(result.photos)) {
+                message(getString(R.string.ai_photos_changed));
+                return;
+            }
+            if (result.suggestion.status != ParkingNotesAi.Status.OK) {
+                int feedback;
+                switch (result.suggestion.status) {
+                    case NO_RELEVANT_PHOTOS: feedback = R.string.ai_no_relevant_photos; break;
+                    case NO_DETAILS: feedback = R.string.ai_no_details; break;
+                    case DAILY_LIMIT: feedback = R.string.ai_daily_limit; break;
+                    case COOLDOWN: feedback = R.string.ai_cooldown; break;
+                    case CLOUD_LIMIT: feedback = R.string.ai_cloud_limit; break;
+                    default: feedback = R.string.ai_unavailable;
+                }
+                message(getString(feedback));
+                return;
+            }
+            if (!((EditText) findViewById(R.id.notesInput)).getText().toString().equals(result.notes)) {
+                message(getString(R.string.ai_notes_changed));
+                return;
+            }
+            EditText notes = findViewById(R.id.notesInput);
+            notes.setText(result.suggestion.notes);
+            notes.setSelection(notes.getText().length());
+            if (result.suggestion.relevantCount < result.suggestion.total) {
+                message(getString(R.string.ai_used_photos, result.suggestion.relevantCount,
+                        result.suggestion.total));
+            }
         });
         busy(submission.saving);
         if (saved == null || (saved.getBoolean("locating") && !submission.saving)) {
@@ -211,7 +264,61 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                     if (removed.startsWith("file:")) new File(Uri.parse(removed).getPath()).delete();
                     preview();
                 }, index -> { });
+        updateAiButton();
     }
+    private void updateAiButton() {
+        TextView button = findViewById(R.id.generateNotesButton);
+        button.setEnabled(!submission.saving && !submission.generatingNotes && !sources.isEmpty());
+        button.setText(submission.generatingNotes ? R.string.ai_generating : R.string.ai_generate_notes);
+    }
+
+    private void confirmAiNotes() {
+        if (submission.saving || submission.generatingNotes || sources.isEmpty()) return;
+        final ParkRepository repository;
+        try {
+            repository = ParkRepository.get(this);
+        } catch (IllegalStateException error) {
+            message(getString(R.string.ai_unavailable));
+            return;
+        }
+        if (!repository.isAvailableForAi()) return;
+        if (ParkingNotesAi.skipConsentNotice(this, repository)) {
+            generateAiNotes(repository);
+            return;
+        }
+
+        View content = getLayoutInflater().inflate(R.layout.dialog_parking_ai_consent, null);
+        android.widget.CheckBox remember = content.findViewById(R.id.aiRememberConsent);
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setBackground(ContextCompat.getDrawable(this, R.drawable.bg_parking_ai_dialog))
+                .setView(content)
+                .create();
+        content.findViewById(R.id.aiConsentCancel).setOnClickListener(v -> dialog.dismiss());
+        content.findViewById(R.id.aiConsentGenerate).setOnClickListener(v -> {
+            dialog.dismiss();
+            if (!repository.isAvailableForAi()) return;
+            if (remember.isChecked()) {
+                ParkingNotesAi.rememberConsent(this, repository);
+            }
+            generateAiNotes(repository);
+        });
+        dialog.show();
+    }
+
+    private void generateAiNotes(ParkRepository repository) {
+        if (submission.saving || submission.generatingNotes || sources.isEmpty()
+                || !repository.isAvailableForAi()) return;
+        ArrayList<String> photos = new ArrayList<>(sources);
+        String previousNotes = ((EditText) findViewById(R.id.notesInput)).getText().toString();
+        Submission pending = submission;
+        pending.generatingNotes = true;
+        updateAiButton();
+        ParkingNotesAi.generate(getApplicationContext(), photos, repository, suggestion -> {
+            pending.generatingNotes = false;
+            pending.aiResult.setValue(new AiResult(repository, photos, previousNotes, suggestion));
+        });
+    }
+
     // Disable editing while the parking session is being saved.
     private void busy(boolean value) {
         for (int id : new int[]{R.id.saveNotesButton, R.id.updateLocationButton, R.id.selectPhotoButton,

@@ -83,6 +83,10 @@ public final class ParkRepository {
                 && uid.equals(user.getUid());
     }
 
+    public boolean isAvailableForAi() {
+        return !closing && ownsCurrentUser();
+    }
+
     public ParkDao dao() {
         return database.dao();
     }
@@ -248,6 +252,9 @@ public final class ParkRepository {
                         .deleteAccountPhotos(
                                 context, getAccountKey()
                         );
+
+                com.example.parkmark.util.ParkingNotesAi
+                        .clearAccountData(context, getAccountKey());
 
                 database.clearAllTables();
 
