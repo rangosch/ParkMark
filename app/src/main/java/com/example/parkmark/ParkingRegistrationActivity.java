@@ -144,7 +144,8 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                 message(getString(R.string.ai_photos_changed));
                 return;
             }
-            if (result.suggestion.status != ParkingNotesAi.Status.OK) {
+            if (result.suggestion.status != ParkingNotesAi.Status.OK
+                    && result.suggestion.status != ParkingNotesAi.Status.NO_DETAILS) {
                 int feedback;
                 switch (result.suggestion.status) {
                     case NO_RELEVANT_PHOTOS: feedback = R.string.ai_no_relevant_photos; break;
@@ -162,7 +163,9 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                 return;
             }
             EditText notes = findViewById(R.id.notesInput);
-            notes.setText(result.suggestion.notes);
+            notes.setText(result.suggestion.status == ParkingNotesAi.Status.NO_DETAILS
+                    ? getString(R.string.ai_no_landmarks_note)
+                    : result.suggestion.notes);
             notes.setSelection(notes.getText().length());
             if (result.suggestion.relevantCount < result.suggestion.total) {
                 message(getString(R.string.ai_used_photos, result.suggestion.relevantCount,

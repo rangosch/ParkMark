@@ -19,4 +19,5 @@
     <string name="ai_used_photos">Generated using %1$d of %2$d photos.</string>
     <string name="ai_cached">Reused a previous result. No new AI request.</string>
     <string name="ai_cloud_limit">AI service limit reached. Try again in 15 minutes or save manually.</string>
+    <string name="ai_no_landmarks_note">No distinctive parking landmarks identified.</string>
 </resources>
