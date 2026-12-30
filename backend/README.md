@@ -94,3 +94,18 @@ References:
 - https://firebase.google.com/docs/auth/admin/verify-id-tokens
 - https://firebase.google.com/docs/app-check/custom-resource-backend
 - https://ai.google.dev/gemini-api/terms
+
+## Cloudflare GitHub automatic builds (existing Worker only)
+
+Connect the existing `parkmark-ai` Worker in Settings > Builds (not Create Application).
+Use repository `rangosch/ParkMark`, production branch `feature/firebase-auth`, root
+directory `backend`, build command `npm test` and deploy command
+`npx wrangler deploy --config wrangler.cloud.jsonc --keep-vars`.
+Disable preview builds for this test Worker. Do not use the regular placeholder
+`wrangler.jsonc` for automated production deployment. The cloud config declares
+no runtime vars and preserves existing dashboard-managed vars via keep_vars,
+including AI_MODE, Firebase IDs and quota limits. It requires TESTER_UIDS and
+uses the existing Durable Object migration and binding. Configure runtime secrets
+and mode only in Cloudflare; never commit credentials. Confirm the existing
+Worker name, variables and secrets before connecting. Successful deployment
+must be verified at /health and with an authenticated test account.
