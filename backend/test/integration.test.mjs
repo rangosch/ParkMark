@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {DatabaseSync} from "node:sqlite";
+// Adapt only the runtime superclass and module imports. The same production SQL and handler run in Node.
+const src = async name=>readFile(new URL("../src/"+name,import.meta.url),"utf8");
+const url = name=>new URL("../src/"+name,import.meta.url).href;
+const load = s=>import("data:text/javascript;base64,"+Buffer.from(s).toString("base64"));
+const {QuotaLedger} = await load((await src("ledger.mjs")).replace('import {DurableObject} from "cloudflare:workers";','class DurableObject {}').replace('"./quota.mjs"',JSON.stringify(url("quota.mjs"))));
+const {createHandler,validatePhotos,normalize} = await load((await src("worker.mjs")).replace('export {QuotaLedger} from "./ledger.mjs";','').replace('"./auth.mjs"',JSON.stringify(url("auth.mjs"))).replace('"./prompt.mjs"',JSON.stringify(url("prompt.mjs"))).replace('"./quota.mjs"',JSON.stringify(url("quota.mjs"))));
+function harness(mode="mock",daily=20,minute=20) {
+  const db=new DatabaseSync(":memory:"); let alarm=null;
+  const storage={sql:{exec(query,...args) {
+    if(!args.length&&query.includes(";")){db.exec(query);return {};}
+    const stmt=db.prepare(query);
+    if(/^SELECT/i.test(query))return {one:()=>stmt.get(...args),toArray:()=>stmt.all(...args)};
+    stmt.run(...args);return {};
+  }},transactionSync(fn){db.exec("BEGIN");try{const r=fn();db.exec("COMMIT");return r;}catch(e){db.exec("ROLLBACK");throw e;}},
+  async getAlarm(){return alarm;},async setAlarm(x){alarm=x;}};
+  const env={AI_MODE:mode,TESTER_UIDS:"a,b",GLOBAL_DAILY_LIMIT:String(daily),GLOBAL_MINUTE_LIMIT:String(minute),GEMINI_API_KEY:"test",GEMINI_MODEL:"gemini-test",NONPERSONAL_TESTS_ONLY:"confirmed"};
+  const ledger=new QuotaLedger({storage},env);
+  env.QUOTA={idFromName:()=>0,get:()=>({fetch:(url,opts)=>ledger.fetch(new Request(url,opts))})};
+  let calls=0;
+  const handler=createHandler({auth:async req=>{const uid=req.headers.get("test-user");if(!uid)throw Error();return uid;},generate:async()=>{calls++;return {rateLimited:true};}});
+  const request=async(uid,method="POST",body={photos:["/9j/2Q=="]})=>{
+    const response=await handler(new Request("https://worker.test/v1/"+(method==="GET"?"allowance":"notes"),{method,headers:{"test-user":uid,"content-type":"application/json"},...(method==="POST"?{body:JSON.stringify(body)}:{})}),env);
+    return {code:response.status,...await response.json()};
+  };
+  return {db,env,request,ledger,calls:()=>calls};
+}
+test("same UID across concurrent clients: only one reservation per minute",async()=>{
+  const h=harness();
+  const results=await Promise.all(Array.from({length:10},()=>h.request("a")));
+  assert.equal(results.filter(v=>v.status==="OK").length,1);
+  assert.equal(results.filter(v=>v.status==="COOLDOWN").length,9);
+  assert.equal((await h.request("a","GET")).remaining,2);
+  assert.equal((await h.request("b","GET")).remaining,3);
+  assert.equal(h.calls(),0);
+});
+test("three requests across devices, fourth blocked, rolling expiry and global cap",async()=>{
+  const h=harness("mock",3,3);
+  for(let i=0;i<3;i++){
+    assert.equal((await h.request("a")).status,"OK");
+    h.db.exec("UPDATE attempts SET at=at-61000");
+  }
+  assert.equal((await h.request("a")).status,"DAILY_LIMIT");
+  assert.equal((await h.request("b")).status,"CLOUD_LIMIT");
+  h.db.exec("UPDATE attempts SET at=at-86400000");
+  assert.equal((await h.request("a","GET")).remaining,3);
+  assert.equal((await h.request("b")).status,"OK");
+});
+test("disabled, unauthorized, unknown tester and invalid photos do not spend",async()=>{
+  const h=harness();
+  h.env.AI_MODE="disabled";assert.equal((await h.request("a")).status,"DISABLED");
+  h.env.AI_MODE="mock";assert.equal((await h.request("")).code,401);
+  assert.equal((await h.request("x")).code,403);
+  assert.equal((await h.request("a","POST",{photos:["bad"]})).code,400);
+  assert.equal((await h.request("a","GET")).remaining,3);
+});
+test("provider 429 spends only the sender's reservation and stops new requests globally",async()=>{
+  const h=harness("gemini");
+  assert.equal((await h.request("a")).status,"CLOUD_LIMIT");
+  assert.equal((await h.request("a","GET")).remaining,2);
+  assert.equal((await h.request("b")).status,"CLOUD_LIMIT");
+  assert.equal((await h.request("b","GET")).remaining,3);
+  assert.equal(h.calls(),1);
+});
+test("schema and photo validation",()=>{
+  assert.deepEqual(normalize({relevantPhotos:[1],notes:" Near  B2 "},1),{relevantPhotos:[1],notes:"Near B2"});
+  assert.throws(()=>normalize({relevantPhotos:[1,1],notes:""},1));
+  assert.throws(()=>validatePhotos({photos:Array(6).fill("/9j/2Q==")}));
+});
