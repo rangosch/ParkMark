@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parkmark_ai_backend_url" translatable="false"></string>
+    <string name="ai_cloud_usage_remaining">AI requests remaining: %1$d / 3</string>
+    <string name="ai_cloud_usage_unknown">AI allowance unavailable · Save manually anytime</string>
+    <string name="ai_cloud_disabled">AI is unavailable for this account or build.</string>
+    <string name="ai_cloud_mock">Test request counted. No Gemini request was made.</string>
+</resources>

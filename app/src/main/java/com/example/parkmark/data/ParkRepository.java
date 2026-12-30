@@ -52,7 +52,7 @@ public final class ParkRepository {
 
     public static synchronized ParkRepository get(Context context) {
 
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        FirebaseUser user = com.example.parkmark.util.AuthSession.currentUser();
 
         if (user == null || !user.isEmailVerified()) {
             throw new IllegalStateException("No verified user");
@@ -76,7 +76,7 @@ public final class ParkRepository {
 
     public boolean ownsCurrentUser() {
 
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        FirebaseUser user = com.example.parkmark.util.AuthSession.currentUser();
 
         return user != null
                 && user.isEmailVerified()

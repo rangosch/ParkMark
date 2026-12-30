@@ -138,6 +138,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         submission.aiResult.observe(this, result -> {
             updateAiButton();
             if (result == null) return;
+            reloadAiAllowance();
             submission.aiResult.setValue(null);
             if (isFinishing() || submission.saving || !result.repository.isAvailableForAi()) return;
             if (!sources.equals(result.photos)) {
@@ -153,6 +154,8 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                     case DAILY_LIMIT: feedback = R.string.ai_daily_limit; break;
                     case COOLDOWN: feedback = R.string.ai_cooldown; break;
                     case CLOUD_LIMIT: feedback = R.string.ai_cloud_limit; break;
+                    case DISABLED: feedback = R.string.ai_cloud_disabled; break;
+                    case MOCK: feedback = R.string.ai_cloud_mock; break;
                     default: feedback = R.string.ai_unavailable;
                 }
                 message(getString(feedback));
@@ -269,9 +272,36 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                 }, index -> { });
         updateAiButton();
     }
+    @Override protected void onResume() {
+        super.onResume();
+        updateAiButton();
+        reloadAiAllowance();
+    }
+
+    private void reloadAiAllowance() {
+        if (!ParkingNotesAi.availableInBuild(this)) return;
+        try {
+            ParkingNotesAi.refreshAllowance(getApplicationContext(), ParkRepository.get(this), () -> {
+                if (!isFinishing() && !isDestroyed()) updateAiButton();
+            });
+        } catch (IllegalStateException ignored) { }
+    }
+
     private void updateAiButton() {
         TextView button = findViewById(R.id.generateNotesButton);
-        button.setEnabled(!submission.saving && !submission.generatingNotes && !sources.isEmpty());
+        boolean available = ParkingNotesAi.availableInBuild(this);
+        button.setVisibility(available ? View.VISIBLE : View.GONE);
+        button.setEnabled(available && !submission.saving && !submission.generatingNotes && !sources.isEmpty());
+        TextView allowance = findViewById(R.id.aiUsageText);
+        allowance.setVisibility(available ? View.VISIBLE : View.GONE);
+        if (available) {
+            int remaining = -1;
+            try { remaining = ParkingNotesAi.remainingCloudRequests(ParkRepository.get(this)); }
+            catch (IllegalStateException ignored) { }
+            allowance.setText(remaining < 0
+                    ? getString(R.string.ai_cloud_usage_unknown)
+                    : getString(R.string.ai_cloud_usage_remaining, remaining));
+        }
         button.setText(submission.generatingNotes ? R.string.ai_generating : R.string.ai_generate_notes);
     }
 
@@ -285,13 +315,9 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
             return;
         }
         if (!repository.isAvailableForAi()) return;
-        if (ParkingNotesAi.skipConsentNotice(this, repository)) {
-            generateAiNotes(repository);
-            return;
-        }
 
         View content = getLayoutInflater().inflate(R.layout.dialog_parking_ai_consent, null);
-        android.widget.CheckBox remember = content.findViewById(R.id.aiRememberConsent);
+        content.findViewById(R.id.aiRememberConsent).setVisibility(View.GONE);
         androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setBackground(ContextCompat.getDrawable(this, R.drawable.bg_parking_ai_dialog))
                 .setView(content)
@@ -300,9 +326,6 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         content.findViewById(R.id.aiConsentGenerate).setOnClickListener(v -> {
             dialog.dismiss();
             if (!repository.isAvailableForAi()) return;
-            if (remember.isChecked()) {
-                ParkingNotesAi.rememberConsent(this, repository);
-            }
             generateAiNotes(repository);
         });
         dialog.show();

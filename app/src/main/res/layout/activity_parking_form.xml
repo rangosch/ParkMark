@@ -141,6 +141,16 @@
                 app:backgroundTint="#FFF3E6"
                 app:cornerRadius="16dp" />
 
+            <TextView
+                android:id="@+id/aiUsageText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center"
+                android:textColor="#595959"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/saveNotesButton"
                 android:layout_width="match_parent"

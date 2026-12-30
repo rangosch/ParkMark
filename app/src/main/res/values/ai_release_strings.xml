@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_usage_remaining">New AI requests remaining on this device: %1$d / 3</string>
+    <string name="ai_usage_unknown">AI allowance unavailable. You can still save manually.</string>
+    <string name="ai_temporarily_disabled">AI notes are temporarily unavailable. You can still enter notes and save your parking.</string>
+</resources>

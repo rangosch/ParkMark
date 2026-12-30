@@ -551,7 +551,7 @@ public class MainActivity extends AppCompatActivity {
     // Shared account and navigation panel for every main screen.
     private void showMenu(View anchor) {
 
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        FirebaseUser user = com.example.parkmark.util.AuthSession.currentUser();
 
         if (user == null) {
             redirectToLogin();
@@ -642,7 +642,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private boolean hasAuthenticatedUser() {
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        FirebaseUser user = com.example.parkmark.util.AuthSession.currentUser();
         return user != null && user.isEmailVerified()
                 && (repository == null || repository.ownsCurrentUser());
     }

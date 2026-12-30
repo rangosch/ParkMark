@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ai_confirm_title">Let AI help you</string>
+    <string name="ai_confirm_title">AI test mode</string>
     <string name="ai_not_now">Not now</string>
     <string name="ai_do_not_show_again">Don\'t show again</string>
     <string name="ai_generate_notes">Generate notes with AI</string>
     <string name="ai_generating">Generating notes…</string>
-    <string name="ai_confirm">ParkMark uses Gemini to turn your parking photos into helpful notes. Your photos are sent to Google and may be used to improve its AI. Avoid including personal information.</string>
+    <string name="ai_confirm">For authorized adult testers only. Use synthetic parking photos with no faces, plates, addresses or personal information. Photos are sent to the ParkMark test server and may be sent to Google Gemini for AI processing. Google may use submitted content to improve its AI and eligible reviewers may review it. Continue only with non-personal test images.</string>
     <string name="ai_continue">Generate notes</string>
     <string name="ai_review_title">Review suggested notes</string>
     <string name="ai_use_notes">Use notes</string>
@@ -14,10 +14,10 @@
     <string name="ai_notes_changed">Your notes changed. Generate again if needed.</string>
     <string name="ai_no_relevant_photos">No relevant parking photos detected. Add a photo of a parked vehicle, parking sign or nearby landmark.</string>
     <string name="ai_no_details">No useful parking landmarks detected. You can enter notes manually.</string>
-    <string name="ai_daily_limit">You have used your 5 AI requests for the last 24 hours on this device. Try again later or save manually.</string>
+    <string name="ai_daily_limit">You have used your 3 AI requests in the last 24 hours. You can still save manually.</string>
     <string name="ai_cooldown">Please wait one minute between new AI requests.</string>
     <string name="ai_used_photos">Generated using %1$d of %2$d photos.</string>
     <string name="ai_cached">Reused a previous result. No new AI request.</string>
-    <string name="ai_cloud_limit">AI service limit reached. Try again in 15 minutes or save manually.</string>
+    <string name="ai_cloud_limit">AI service limit reached. Try again later or save manually.</string>
     <string name="ai_no_landmarks_note">No distinctive parking landmarks identified.</string>
 </resources>

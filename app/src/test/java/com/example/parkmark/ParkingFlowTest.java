@@ -16,8 +16,42 @@ import static org.junit.Assert.*;
 
 // Drive the actual activity through tab changes and verify its database-backed state.
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 35)
+@Config(sdk = 35, shadows = ParkingFlowTest.TestFirebaseAuth.class)
 public class ParkingFlowTest {
+    @org.robolectric.annotation.Implements(
+        value = com.example.parkmark.util.AuthSession.class,
+        isInAndroidSdk = false
+    )
+    public static class TestFirebaseAuth {
+
+        private static volatile com.google.firebase.auth.FirebaseUser user;
+
+        @org.robolectric.annotation.Implementation
+        public static com.google.firebase.auth.FirebaseUser currentUser() {
+            return user;
+        }
+
+        static void prepare() {
+            user = org.mockito.Mockito.mock(
+                com.google.firebase.auth.FirebaseUser.class
+            );
+
+            org.mockito.Mockito.when(user.getUid())
+                .thenReturn("test-" + java.util.UUID.randomUUID());
+
+            org.mockito.Mockito.when(user.isEmailVerified())
+                .thenReturn(true);
+
+            org.mockito.Mockito.when(user.getEmail())
+                .thenReturn("test@example.com");
+
+            org.mockito.Mockito.when(user.getIdToken(false))
+                .thenReturn(com.google.android.gms.tasks.Tasks.forException(
+                    new IllegalStateException("Offline test")
+                ));
+        }
+    }
+
     private ActivityController<MainActivity> controller;
     private MainActivity activity;
 
@@ -26,12 +60,13 @@ public class ParkingFlowTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
     @Before public void launch() throws Exception {
+        TestFirebaseAuth.prepare();
         controller = Robolectric.buildActivity(MainActivity.class).setup();
         activity = controller.get();
         flush();
     }
     @After public void close() throws Exception {
-        controller.pause().stop().destroy();
+        if (controller != null) controller.pause().stop().destroy();
         flush();
     }
     private void tab(int id) {
@@ -175,7 +210,7 @@ public class ParkingFlowTest {
             ParkingRegistrationActivity editor = form.get();
             android.widget.LinearLayout grid = editor.findViewById(R.id.photoGrid);
             assertEquals(2, grid.getChildCount());
-            assertEquals("5 / 5 photos • Limit reached", ((TextView) editor.findViewById(R.id.photoCountText)).getText().toString());
+            assertEquals("5 / 5 photos \u2022 Limit reached", ((TextView) editor.findViewById(R.id.photoCountText)).getText().toString());
             java.lang.reflect.Method add = ParkingRegistrationActivity.class.getDeclaredMethod("addDraftPhoto", String.class);
             add.setAccessible(true);
             add.invoke(editor, "content://test/photo/extra");

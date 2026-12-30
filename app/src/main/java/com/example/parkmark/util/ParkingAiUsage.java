@@ -5,16 +5,12 @@ import android.content.SharedPreferences;
 
 import com.example.parkmark.data.ParkRepository;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.util.ArrayList;
-import java.util.List;
 
 final class ParkingAiUsage {
-    static final int DAILY_LIMIT = 5;
+    private static final int CACHE_LIMIT = 5;
     static final long WINDOW = 24L * 60 * 60 * 1000;
-    static final long COOLDOWN = 60L * 1000;
 
     private static SharedPreferences preferences(Context context, String accountKey) {
         return context.getSharedPreferences("parking_ai_" + accountKey, Context.MODE_PRIVATE);
@@ -23,13 +19,13 @@ final class ParkingAiUsage {
     static synchronized boolean skipConsentNotice(Context context, ParkRepository repository) {
         return repository.isAvailableForAi()
                 && preferences(context, repository.getAccountKey())
-                .getBoolean("skip_consent_notice_v1", false);
+                .getBoolean("skip_cloud_consent_v1", false);
     }
 
     static synchronized void rememberConsent(Context context, ParkRepository repository) {
         if (repository.isAvailableForAi()) {
             preferences(context, repository.getAccountKey()).edit()
-                    .putBoolean("skip_consent_notice_v1", true).apply();
+                    .putBoolean("skip_cloud_consent_v1", true).apply();
         }
     }
 
@@ -53,43 +49,6 @@ final class ParkingAiUsage {
         return result.withCache();
     }
 
-    static synchronized ParkingNotesAi.Status reserve(Context context, ParkRepository repository,
-                                                       long now) throws Exception {
-        if (!repository.isAvailableForAi()) return ParkingNotesAi.Status.UNAVAILABLE;
-        SharedPreferences prefs = preferences(context, repository.getAccountKey());
-        if (prefs.getLong("cloud_retry_after", 0L) > now) return ParkingNotesAi.Status.CLOUD_LIMIT;
-        JSONArray old = new JSONArray(prefs.getString("requests", "[]"));
-        List<Long> recent = new ArrayList<>();
-        long latest = Long.MIN_VALUE;
-        for (int i = 0; i < old.length(); i++) {
-            long time = old.getLong(i);
-            if (time > now || now - time < WINDOW) {
-                recent.add(time);
-                latest = Math.max(latest, time);
-            }
-        }
-        if (recent.size() >= DAILY_LIMIT) return ParkingNotesAi.Status.DAILY_LIMIT;
-        if (latest != Long.MIN_VALUE && (latest > now || now - latest < COOLDOWN)) {
-            return ParkingNotesAi.Status.COOLDOWN;
-        }
-        if (!repository.isAvailableForAi()) return ParkingNotesAi.Status.UNAVAILABLE;
-        recent.add(now);
-        JSONArray times = new JSONArray();
-        for (long time : recent) times.put(time);
-        if (!prefs.edit().putString("requests", times.toString()).commit()) {
-            return ParkingNotesAi.Status.UNAVAILABLE;
-        }
-        return ParkingNotesAi.Status.OK;
-    }
-
-    static synchronized void pauseAfterCloudLimit(Context context, ParkRepository repository) {
-        if (repository.isAvailableForAi()) {
-            preferences(context, repository.getAccountKey()).edit()
-                    .putLong("cloud_retry_after", System.currentTimeMillis() + 15 * 60 * 1000L)
-                    .commit();
-        }
-    }
-
     static synchronized void remember(Context context, ParkRepository repository,
                                        String fingerprint, String response) throws Exception {
         if (!repository.isAvailableForAi()) return;
@@ -102,7 +61,7 @@ final class ParkingAiUsage {
             String key = keys.next();
             JSONObject entry = cache.optJSONObject(key);
             if (entry != null && entry.optLong("time") <= now
-                    && now - entry.optLong("time") < WINDOW && fresh.length() < DAILY_LIMIT) {
+                    && now - entry.optLong("time") < WINDOW && fresh.length() < CACHE_LIMIT) {
                 fresh.put(key, entry);
             }
         }

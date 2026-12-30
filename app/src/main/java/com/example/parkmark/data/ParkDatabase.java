@@ -54,7 +54,7 @@ public abstract class ParkDatabase extends RoomDatabase {
 
     public static ParkDatabase get(Context context) {
 
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        FirebaseUser user = com.example.parkmark.util.AuthSession.currentUser();
 
         if (user == null || !user.isEmailVerified()) {
             throw new IllegalStateException("No verified user");
