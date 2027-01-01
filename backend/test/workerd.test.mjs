@@ -45,7 +45,16 @@ async function fixture(t,opts={}) {
       if(req.url===providerURL){
         assert.equal(req.headers.get("x-goog-api-key"),"fake-test-key");
         const body=await req.json();
+        assert.equal(body.contents[0].role,"user");
         assert.equal(body.contents[0].parts[2].inlineData.mimeType,"image/jpeg");
+        assert.deepEqual(body.generationConfig.responseFormat,{text:{mimeType:"APPLICATION_JSON",schema:{
+          type:"object",properties:{relevantPhotos:{type:"array",items:{type:"integer"}},notes:{type:"string"}},
+          required:["relevantPhotos","notes"]
+        }}});
+        assert.equal(body.generationConfig.maxOutputTokens,2048);
+        assert.equal(body.generationConfig.responseSchema,undefined);
+        assert.equal(body.generationConfig.responseMimeType,undefined);
+        if(opts.providerBadRequest)return Response.json({error:{status:"INVALID_ARGUMENT",message:"API key not valid. Please pass a valid API key.",details:[{reason:"API_KEY_INVALID"}]}},{status:400});
         assert.match(body.contents[0].parts[0].text,/distinctive permanent landmarks/);
         if(opts.providerRedirect)return new Response(null,{status:302,headers:{Location:"https://unexpected.example/api"}});
         return Response.json({candidates:[{finishReason:"STOP",content:{parts:[{text:JSON.stringify({relevantPhotos:[1],notes:"Level 3, beside the blue B7 pillar."})}]}}]});
@@ -94,4 +103,14 @@ test("actual Workers runtime: provider redirect never forwards key; failed gener
   assert.equal((await request("/v1/allowance")).remaining,3);
   assert.equal((await request("/v1/notes","POST")).status,"COOLDOWN");
   assert.equal(hits.includes("https://unexpected.example/api"),false);
+});
+
+test("actual Workers runtime: provider 400 refunds account credit without bypassing cooldown",async t=>{
+  const {request,hits}=await fixture(t,{providerBadRequest:true});
+  const out=await request("/v1/notes","POST");
+  assert.equal(out.code,502); assert.equal(out.status,"UNAVAILABLE");
+  assert.equal(out.remaining,3);
+  assert.equal((await request("/v1/allowance")).remaining,3);
+  assert.equal((await request("/v1/notes","POST")).status,"COOLDOWN");
+  assert.equal(hits.filter(x=>x===providerURL).length,1);
 });

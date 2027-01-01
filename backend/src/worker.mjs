@@ -38,6 +38,24 @@ export function normalize(raw,total) {
   if(notes.length>250) throw Error("length");
   return {relevantPhotos:[...seen],notes:seen.size?notes:""};
 }
+// Only fixed diagnostic labels are logged; provider messages may contain private
+// input, credentials, or echoed request details and must never be logged verbatim.
+export function providerDiagnostic(error) {
+  const status=typeof error?.status==="string"&&["INVALID_ARGUMENT","FAILED_PRECONDITION","PERMISSION_DENIED","UNAUTHENTICATED","NOT_FOUND","RESOURCE_EXHAUSTED","INTERNAL","UNAVAILABLE","DEADLINE_EXCEEDED"].includes(error.status)?error.status:"UNKNOWN";
+  const details=Array.isArray(error?.details)?error.details:[];
+  const reasons=details.map(d=>d?.reason);
+  const message=typeof error?.message==="string"?error.message.toLowerCase():"";
+  const fields=details.flatMap(d=>Array.isArray(d?.fieldViolations)?d.fieldViolations.map(v=>typeof v?.field==="string"?v.field.toLowerCase():""):[]);
+  let category="UNCLASSIFIED";
+  if(reasons.includes("API_KEY_INVALID")||reasons.includes("API_KEY_EXPIRED")||/api key (?:not valid|invalid|expired|was reported as leaked)/.test(message))category="API_KEY_INVALID";
+  else if(reasons.includes("API_KEY_SERVICE_BLOCKED")||reasons.includes("API_KEY_HTTP_REFERRER_BLOCKED")||reasons.includes("API_KEY_IP_ADDRESS_BLOCKED")||reasons.includes("SERVICE_DISABLED"))category="KEY_OR_SERVICE_RESTRICTED";
+  else if(/billing|paid tier|free tier|user location|unsupported location/.test(message))category="BILLING_OR_REGION";
+  else if(/response.?schema|response.?json.?schema|response.?format|schema|response.?mime.?type/.test(message)||fields.some(f=>/response.?schema|response.?format|response.?json.?schema|response.?mime.?type/.test(f)))category="RESPONSE_SCHEMA";
+  else if(/image|jpeg|inline.?data|base64|mime.?type/.test(message)||fields.some(f=>/inline.?data/.test(f)))category="IMAGE_INPUT";
+  else if(/max.?output.?tokens|thinking/.test(message)||fields.some(f=>/max.?output.?tokens|thinking/.test(f)))category="GENERATION_CONFIG";
+  else if(/model/.test(message))category="MODEL";
+  return {status,category};
+}
 async function gemini(env,photos) {
   const parts=[{text:PROMPT}];
   photos.forEach((p,i)=>parts.push({text:"Photo "+(i+1)},{inlineData:{mimeType:"image/jpeg",data:p}}));
@@ -45,16 +63,22 @@ async function gemini(env,photos) {
     // Fail closed on 3xx without forwarding the Gemini API key.
     method:"POST",redirect:"manual",signal:AbortSignal.timeout(45000),
     headers:{"Content-Type":"application/json","x-goog-api-key":env.GEMINI_API_KEY},
-    body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{relevantPhotos:{type:"ARRAY",items:{type:"INTEGER"}},notes:{type:"STRING"}},required:["relevantPhotos","notes"]},maxOutputTokens:512}})
+    body:JSON.stringify({
+      contents:[{role:"user",parts}],
+      generationConfig:{
+        responseFormat:{text:{mimeType:"APPLICATION_JSON",schema:{
+          type:"object",properties:{relevantPhotos:{type:"array",items:{type:"integer"}},notes:{type:"string"}},
+          required:["relevantPhotos","notes"]
+        }}},
+        maxOutputTokens:2048
+      }
+    })
   });
   if(response.status===429)return {rateLimited:true};
   if(!response.ok){
-    let reason="UNKNOWN";
-    try {
-      const error=await response.json();
-      if(typeof error.error?.status==="string"&&/^[A-Z_]{1,40}$/.test(error.error.status))reason=error.error.status;
-    } catch {}
-    console.warn("PARKMARK_PROVIDER","http",response.status,reason);
+    let diagnostic={status:"UNKNOWN",category:"UNCLASSIFIED"};
+    try {diagnostic=providerDiagnostic((await response.json()).error);}catch {}
+    console.warn("PARKMARK_PROVIDER","http",response.status,diagnostic.status,diagnostic.category);
     throw Error("provider");
   }
   const data=await response.json();
@@ -74,7 +98,7 @@ export function createHandler({auth=authenticate,generate=gemini}={}) {
   return async (req,env)=>{
     try {
       const path=new URL(req.url).pathname;
-      if(path==="/health"&&req.method==="GET")return reply({status:"OK",mode:env.AI_MODE==="disabled"?"disabled":"configured",revision:"quota-refund-v3"});
+      if(path==="/health"&&req.method==="GET")return reply({status:"OK",mode:env.AI_MODE==="disabled"?"disabled":"configured",revision:"gemini-format-v4"});
       if(!((path==="/v1/allowance"&&req.method==="GET")||(path==="/v1/notes"&&req.method==="POST")))return reply({status:"NOT_FOUND"},404);
       if(!enabled(env))return reply({status:"DISABLED"},503);
       let uid;

@@ -7,7 +7,7 @@ const src = async name=>readFile(new URL("../src/"+name,import.meta.url),"utf8")
 const url = name=>new URL("../src/"+name,import.meta.url).href;
 const load = s=>import("data:text/javascript;base64,"+Buffer.from(s).toString("base64"));
 const {QuotaLedger} = await load((await src("ledger.mjs")).replace('import {DurableObject} from "cloudflare:workers";','class DurableObject {}').replace('"./quota.mjs"',JSON.stringify(url("quota.mjs"))));
-const {createHandler,validatePhotos,normalize} = await load((await src("worker.mjs")).replace('export {QuotaLedger} from "./ledger.mjs";','').replace('"./auth.mjs"',JSON.stringify(url("auth.mjs"))).replace('"./prompt.mjs"',JSON.stringify(url("prompt.mjs"))).replace('"./quota.mjs"',JSON.stringify(url("quota.mjs"))));
+const {createHandler,validatePhotos,normalize,providerDiagnostic} = await load((await src("worker.mjs")).replace('export {QuotaLedger} from "./ledger.mjs";','').replace('"./auth.mjs"',JSON.stringify(url("auth.mjs"))).replace('"./prompt.mjs"',JSON.stringify(url("prompt.mjs"))).replace('"./quota.mjs"',JSON.stringify(url("quota.mjs"))));
 function harness(mode="mock",daily=20,minute=20,provider=async()=>({rateLimited:true})) {
   const db=new DatabaseSync(":memory:"); let alarm=null;
   const storage={sql:{exec(query,...args) {
@@ -82,4 +82,11 @@ test("provider failure refunds account credit, but cooldown and global budget st
   assert.equal(h.calls(),1);
   assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM attempts").get().n,1);
   assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM refunds").get().n,1);
+});
+
+test("provider diagnostics use fixed labels and do not echo customer data or keys",()=>{
+  assert.deepEqual(providerDiagnostic({status:"INVALID_ARGUMENT",message:"sensitive value",details:[{reason:"API_KEY_INVALID"}]}),{status:"INVALID_ARGUMENT",category:"API_KEY_INVALID"});
+  assert.deepEqual(providerDiagnostic({status:"INVALID_ARGUMENT",details:[{fieldViolations:[{field:"generation_config.response_format",description:"sensitive value"}]}]}),{status:"INVALID_ARGUMENT",category:"RESPONSE_SCHEMA"});
+  assert.deepEqual(providerDiagnostic({status:"INVALID_ARGUMENT",message:"Cannot decode JPEG image containing sensitive value"}),{status:"INVALID_ARGUMENT",category:"IMAGE_INPUT"});
+  assert.deepEqual(providerDiagnostic({status:"secret",message:"secret",details:[{reason:"secret"}]}),{status:"UNKNOWN",category:"UNCLASSIFIED"});
 });
