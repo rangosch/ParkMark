@@ -17,16 +17,22 @@ final class ParkingAiUsage {
     }
 
     static synchronized boolean skipConsentNotice(Context context, ParkRepository repository) {
-        return repository.isAvailableForAi()
-                && preferences(context, repository.getAccountKey())
-                .getBoolean("skip_cloud_consent_v1", false);
+        return repository.isAvailableForAi() && skipConsentNotice(context, repository.getAccountKey());
     }
 
     static synchronized void rememberConsent(Context context, ParkRepository repository) {
         if (repository.isAvailableForAi()) {
-            preferences(context, repository.getAccountKey()).edit()
-                    .putBoolean("skip_cloud_consent_v1", true).apply();
+            rememberConsent(context, repository.getAccountKey());
         }
+    }
+
+    // New version: earlier consent did not include the selected vehicle details.
+    static synchronized boolean skipConsentNotice(Context context, String accountKey) {
+        return preferences(context, accountKey).getBoolean("skip_cloud_consent_vehicle_v2", false);
+    }
+
+    static synchronized void rememberConsent(Context context, String accountKey) {
+        preferences(context, accountKey).edit().putBoolean("skip_cloud_consent_vehicle_v2", true).apply();
     }
 
     static synchronized void clear(Context context, String accountKey) {

@@ -28,6 +28,7 @@ import androidx.lifecycle.ViewModelProvider;
 import com.example.parkmark.data.*;
 import com.example.parkmark.util.PhotoStorage;
 import com.example.parkmark.util.ParkingNotesAi;
+import com.example.parkmark.util.VehicleStore;
 import com.google.android.gms.location.CurrentLocationRequest;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
@@ -48,6 +49,16 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
     private CancellationTokenSource request;
     private boolean locating;
     private Submission submission;
+    private VehicleStore vehicles;
+    private String selectedVehicleId = "";
+    private final ActivityResultLauncher<Intent> vehicleRegistration = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (vehicles != null && result.getResultCode() == RESULT_OK) {
+                    VehicleStore.Vehicle v = vehicles.defaultVehicle();
+                    selectedVehicleId = v == null ? "" : v.id;
+                }
+                updateVehicleSection();
+            });
 
     // Keep a pending commit alive across activity recreation and prevent duplicate saves.
     public static class Submission extends ViewModel {
@@ -61,12 +72,14 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         final ParkRepository repository;
         final ArrayList<String> photos;
         final String notes;
+        final String vehicleId;
         final ParkingNotesAi.Result suggestion;
 
-        AiResult(ParkRepository repository, ArrayList<String> photos, String notes, ParkingNotesAi.Result suggestion) {
+        AiResult(ParkRepository repository, ArrayList<String> photos, String notes, String vehicleId, ParkingNotesAi.Result suggestion) {
             this.repository = repository;
             this.photos = photos;
             this.notes = notes;
+            this.vehicleId = vehicleId;
             this.suggestion = suggestion;
         }
     }
@@ -95,6 +108,19 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         super.onCreate(saved);
         submission = new ViewModelProvider(this).get(Submission.class);
         setContentView(R.layout.activity_parking_form);
+        try {
+            vehicles = new VehicleStore(this, ParkRepository.get(this));
+            VehicleStore.Vehicle preferred = vehicles.defaultVehicle();
+            selectedVehicleId = saved == null ? (preferred == null ? "" : preferred.id) : saved.getString("vehicleId", "");
+        } catch (IllegalStateException ignored) { }
+        findViewById(R.id.firstVehicleAdd).setOnClickListener(v -> {
+            if (vehicles != null && vehicles.shouldOffer() && !submission.saving && !submission.generatingNotes)
+                vehicleRegistration.launch(new Intent(this, MyVehiclesActivity.class).putExtra(MyVehiclesActivity.EXTRA_ADD, true));
+        });
+        findViewById(R.id.firstVehicleSkip).setOnClickListener(v -> {
+            if (vehicles != null && !submission.saving) { vehicles.dismissOffer(); updateVehicleSection(); }
+        });
+        findViewById(R.id.parkingVehicleChoice).setOnClickListener(v -> chooseVehicle());
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (view, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
@@ -129,10 +155,10 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
             String path = saved.getString("camera");
             if (path != null) cameraFile = new File(path);
         }
-        updateLocationText(); preview();
+        updateLocationText(); preview(); updateVehicleSection();
         submission.result.observe(this, success -> {
             if (success == null) return;
-            if (success) { setResult(RESULT_OK); finish(); }
+            if (success) { if (vehicles != null) vehicles.dismissOffer(); setResult(RESULT_OK); finish(); }
             else { message("Could not save parking. Your previous parking was kept. Please try again."); busy(false); }
         });
         submission.aiResult.observe(this, result -> {
@@ -141,6 +167,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
             reloadAiAllowance();
             submission.aiResult.setValue(null);
             if (isFinishing() || submission.saving || !result.repository.isAvailableForAi()) return;
+            if (!selectedVehicleId.equals(result.vehicleId)) { message(getString(R.string.vehicles_profile_changed)); return; }
             if (!sources.equals(result.photos)) {
                 message(getString(R.string.ai_photos_changed));
                 return;
@@ -158,7 +185,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                     case MOCK: feedback = R.string.ai_cloud_mock; break;
                     default: feedback = R.string.ai_unavailable;
                 }
-                message(getString(feedback));
+                showAiFeedback(feedback);
                 return;
             }
             if (!((EditText) findViewById(R.id.notesInput)).getText().toString().equals(result.notes)) {
@@ -170,10 +197,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                     ? getString(R.string.ai_no_landmarks_note)
                     : result.suggestion.notes);
             notes.setSelection(notes.getText().length());
-            if (result.suggestion.relevantCount < result.suggestion.total) {
-                message(getString(R.string.ai_used_photos, result.suggestion.relevantCount,
-                        result.suggestion.total));
-            }
+            showAiFeedback(0);
         });
         busy(submission.saving);
         if (saved == null || (saved.getBoolean("locating") && !submission.saving)) {
@@ -274,8 +298,40 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
     }
     @Override protected void onResume() {
         super.onResume();
+        updateVehicleSection();
         updateAiButton();
         reloadAiAllowance();
+    }
+
+    private void updateVehicleSection() {
+        if (vehicles == null || !vehicles.available()) return;
+        List<VehicleStore.Vehicle> all = vehicles.list();
+        VehicleStore.Vehicle current = vehicles.find(selectedVehicleId);
+        if (current == null) selectedVehicleId = "";
+        findViewById(R.id.vehicleIntroPanel).setVisibility(vehicles.shouldOffer() ? View.VISIBLE : View.GONE);
+        TextView choice = findViewById(R.id.parkingVehicleChoice);
+        choice.setVisibility(all.isEmpty() ? View.GONE : View.VISIBLE);
+        choice.setText(getString(R.string.vehicles_for_parking,
+                current == null ? getString(R.string.vehicles_no_selection) : current.label()));
+        choice.setEnabled(!submission.saving && !submission.generatingNotes);
+        findViewById(R.id.firstVehicleAdd).setEnabled(!submission.saving && !submission.generatingNotes);
+    }
+
+    private void chooseVehicle() {
+        if (vehicles == null || !vehicles.available() || submission.saving || submission.generatingNotes) return;
+        List<VehicleStore.Vehicle> all = vehicles.list();
+        String[] choices = new String[all.size() + 1];
+        choices[0] = getString(R.string.vehicles_no_selection);
+        int checked = 0;
+        for (int i = 0; i < all.size(); i++) {
+            choices[i + 1] = all.get(i).label();
+            if (all.get(i).id.equals(selectedVehicleId)) checked = i + 1;
+        }
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.vehicles_choose)
+                .setSingleChoiceItems(choices, checked, (d, i) -> {
+                    selectedVehicleId = i == 0 ? "" : all.get(i - 1).id;
+                    d.dismiss(); updateVehicleSection();
+                }).setNegativeButton(android.R.string.cancel, null).show();
     }
 
     private void reloadAiAllowance() {
@@ -298,11 +354,17 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
             int remaining = -1;
             try { remaining = ParkingNotesAi.remainingCloudRequests(ParkRepository.get(this)); }
             catch (IllegalStateException ignored) { }
-            allowance.setText(remaining < 0
-                    ? getString(R.string.ai_cloud_usage_unknown)
-                    : getString(R.string.ai_cloud_usage_remaining, remaining));
+            allowance.setVisibility(remaining < 0 ? View.GONE : View.VISIBLE);
+            if (remaining >= 0) allowance.setText(getString(R.string.ai_cloud_usage_remaining, remaining));
         }
         button.setText(submission.generatingNotes ? R.string.ai_generating : R.string.ai_generate_notes);
+        updateVehicleSection();
+    }
+
+    private void showAiFeedback(int resource) {
+        TextView feedback = findViewById(R.id.aiFeedbackText);
+        feedback.setVisibility(resource == 0 ? View.GONE : View.VISIBLE);
+        if (resource != 0) feedback.setText(resource);
     }
 
     private void confirmAiNotes() {
@@ -311,13 +373,18 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         try {
             repository = ParkRepository.get(this);
         } catch (IllegalStateException error) {
-            message(getString(R.string.ai_unavailable));
+            showAiFeedback(R.string.ai_unavailable);
             return;
         }
         if (!repository.isAvailableForAi()) return;
 
+        if (ParkingNotesAi.skipConsentNotice(this, repository)) {
+            generateAiNotes(repository);
+            return;
+        }
+
         View content = getLayoutInflater().inflate(R.layout.dialog_parking_ai_consent, null);
-        content.findViewById(R.id.aiRememberConsent).setVisibility(View.GONE);
+        android.widget.CheckBox remember = content.findViewById(R.id.aiRememberConsent);
         androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setBackground(ContextCompat.getDrawable(this, R.drawable.bg_parking_ai_dialog))
                 .setView(content)
@@ -326,6 +393,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         content.findViewById(R.id.aiConsentGenerate).setOnClickListener(v -> {
             dialog.dismiss();
             if (!repository.isAvailableForAi()) return;
+            if (remember.isChecked()) ParkingNotesAi.rememberConsent(this, repository);
             generateAiNotes(repository);
         });
         dialog.show();
@@ -338,10 +406,13 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         String previousNotes = ((EditText) findViewById(R.id.notesInput)).getText().toString();
         Submission pending = submission;
         pending.generatingNotes = true;
+        showAiFeedback(0);
         updateAiButton();
-        ParkingNotesAi.generate(getApplicationContext(), photos, repository, suggestion -> {
+        final String vehicleId = selectedVehicleId;
+        VehicleStore.Vehicle vehicle = vehicles == null ? null : vehicles.find(vehicleId);
+        ParkingNotesAi.generate(getApplicationContext(), photos, repository, vehicle, suggestion -> {
             pending.generatingNotes = false;
-            pending.aiResult.setValue(new AiResult(repository, photos, previousNotes, suggestion));
+            pending.aiResult.setValue(new AiResult(repository, photos, previousNotes, vehicleId, suggestion));
         });
     }
 
@@ -434,6 +505,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
     }
     // Keep draft coordinates, photos, and camera state through rotation.
     @Override protected void onSaveInstanceState(Bundle out) {
+        out.putString("vehicleId", selectedVehicleId);
         out.putBoolean("locating", locating);
         out.putBoolean("coordinates", hasCoordinates); out.putDouble("lat", latitude); out.putDouble("lon", longitude);
         out.putStringArrayList("photos", sources);

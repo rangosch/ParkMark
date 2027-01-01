@@ -256,6 +256,8 @@ public final class ParkRepository {
                 com.example.parkmark.util.ParkingNotesAi
                         .clearAccountData(context, getAccountKey());
 
+                com.example.parkmark.util.VehicleStore.clearAccountData(context, getAccountKey());
+
                 database.clearAllTables();
 
                 main.post(() -> completion.done(null));

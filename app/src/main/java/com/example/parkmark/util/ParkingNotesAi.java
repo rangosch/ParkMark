@@ -107,11 +107,16 @@ public final class ParkingNotesAi {
 
     public static void generate(Context context, List<String> photos,
                                 ParkRepository repository, Completion completion) {
+        generate(context, photos, repository, null, completion);
+    }
+
+    public static void generate(Context context, List<String> photos, ParkRepository repository,
+                                VehicleStore.Vehicle vehicle, Completion completion) {
         List<String> selected = new ArrayList<>(photos);
         IO.execute(() -> {
             Result result = unavailable(Status.UNAVAILABLE, selected.size());
             try {
-                result = analyze(context, selected, repository);
+                result = analyze(context, selected, repository, vehicle);
             } catch (Exception error) {
                 if (error instanceof InterruptedException) Thread.currentThread().interrupt();
                 if (repository.isAvailableForAi()) allowance = new Allowance(repository.getAccountKey(), -1);
@@ -125,7 +130,7 @@ public final class ParkingNotesAi {
     }
 
     private static Result analyze(Context context, List<String> photos,
-                                  ParkRepository repository) throws Exception {
+                                  ParkRepository repository, VehicleStore.Vehicle vehicle) throws Exception {
         int total = photos.size();
         if (!availableInBuild(context)) return unavailable(Status.DISABLED, total);
         if (!repository.isAvailableForAi() || total < 1 || total > 5) {
@@ -152,11 +157,15 @@ public final class ParkingNotesAi {
         }
 
         Collections.sort(hashes);
-        String fingerprint = hash(("cloud-v1-parking-v5:" + hashes).getBytes(StandardCharsets.UTF_8));
+        JSONObject vehicleContext = vehicle == null ? null : vehicle.aiContext();
+        String fingerprint = hash(("cloud-v1-parking-v5:" + hashes + (vehicleContext == null ? "" : ":vehicle:" + vehicleContext))
+                .getBytes(StandardCharsets.UTF_8));
         Result cached = ParkingAiUsage.cached(context, repository, fingerprint, total);
         if (cached != null) return cached;
         if (!repository.isAvailableForAi()) return unavailable(Status.UNAVAILABLE, total);
-        JSONObject response = ParkingAiCloud.request(context, repository, "/v1/notes", new JSONObject().put("photos", images));
+        JSONObject body = new JSONObject().put("photos", images);
+        if (vehicleContext != null) body.put("vehicle", vehicleContext);
+        JSONObject response = ParkingAiCloud.request(context, repository, "/v1/notes", body);
         updateAllowance(repository, response);
         Status status;
         try { status = Status.valueOf(response.getString("status")); }

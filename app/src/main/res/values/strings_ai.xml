@@ -5,11 +5,11 @@
     <string name="ai_do_not_show_again">Don\'t show again</string>
     <string name="ai_generate_notes">Generate notes with AI</string>
     <string name="ai_generating">Generating notes…</string>
-    <string name="ai_confirm">For authorized adult testers only. Use synthetic parking photos with no faces, plates, addresses or personal information. Photos are sent to the ParkMark test server and may be sent to Google Gemini for AI processing. Google may use submitted content to improve its AI and eligible reviewers may review it. Continue only with non-personal test images.</string>
+    <string name="ai_confirm">For authorized adult testers only. Use synthetic parking photos with no faces, plates, addresses or personal information. Photos and selected vehicle details are sent to the ParkMark test server and may be sent to Google Gemini for AI processing. Google may use submitted content to improve its AI and eligible reviewers may review it. Continue only with synthetic images and fictional vehicle details.</string>
     <string name="ai_continue">Generate notes</string>
     <string name="ai_review_title">Review suggested notes</string>
     <string name="ai_use_notes">Use notes</string>
-    <string name="ai_unavailable">No AI notes available. Check your internet connection or try again later. You can still save manually.</string>
+    <string name="ai_unavailable">Could not generate notes. Try again later.</string>
     <string name="ai_photos_changed">Photos changed. Generate notes again.</string>
     <string name="ai_notes_changed">Your notes changed. Generate again if needed.</string>
     <string name="ai_no_relevant_photos">No relevant parking photos detected. Add a photo of a parked vehicle, parking sign or nearby landmark.</string>

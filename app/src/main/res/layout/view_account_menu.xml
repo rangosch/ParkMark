@@ -9,6 +9,7 @@
     app:cardElevation="0dp"
     app:strokeWidth="0dp">
 
+    <ScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -76,6 +77,28 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:text="Parking history"
+            android:textAllCaps="false"
+            android:textSize="16sp"
+            android:letterSpacing="0"
+            android:textColor="#1B1B1B"
+            android:textStyle="normal"
+            app:backgroundTint="#00FFFFFF"
+            app:cornerRadius="12dp"
+            app:icon="@drawable/ic_car"
+            app:iconGravity="start"
+            app:iconPadding="12dp"
+            app:iconSize="21dp"
+            app:iconTint="#1B1B1B" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/accountMenuVehicles"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:gravity="start|center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="@string/vehicles_title"
             android:textAllCaps="false"
             android:textSize="16sp"
             android:letterSpacing="0"
@@ -164,5 +187,7 @@
             app:iconTint="#A84F00" />
 
     </LinearLayout>
+
+    </ScrollView>
 
 </com.google.android.material.card.MaterialCardView>

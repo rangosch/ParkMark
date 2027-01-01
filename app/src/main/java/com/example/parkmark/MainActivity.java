@@ -576,6 +576,12 @@ public class MainActivity extends AppCompatActivity {
                     history();
                 });
 
+        menu.findViewById(R.id.accountMenuVehicles)
+                .setOnClickListener(v -> {
+                    menu.dismiss();
+                    startActivity(new Intent(this, MyVehiclesActivity.class));
+                });
+
         // Reminder settings
         menu.findViewById(R.id.accountMenuReminders)
                 .setOnClickListener(v -> {

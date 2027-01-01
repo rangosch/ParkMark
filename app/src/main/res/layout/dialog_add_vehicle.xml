@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="24dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/vehicle_make" android:textColor="#292929"/>
+        <AutoCompleteTextView android:id="@+id/vehicleMake" android:layout_width="match_parent" android:layout_height="56dp" android:hint="e.g. Toyota"
+            android:inputType="textCapWords" android:singleLine="true" android:completionThreshold="1" android:maxLength="48"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/vehicle_year" android:textColor="#292929" android:layout_marginTop="10dp"/>
+        <EditText android:id="@+id/vehicleYear" android:layout_width="match_parent" android:layout_height="56dp" android:hint="e.g. 2022" android:inputType="number" android:singleLine="true" android:maxLength="4"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/vehicleLookup" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/vehicles_find_models" android:textAllCaps="false"/>
+        <TextView android:id="@+id/vehicleCatalogStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#666666" android:accessibilityLiveRegion="polite" android:visibility="gone"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/vehicle_model" android:textColor="#292929" android:layout_marginTop="12dp"/>
+        <AutoCompleteTextView android:id="@+id/vehicleModel" android:layout_width="match_parent" android:layout_height="56dp" android:hint="e.g. Corolla" android:inputType="textCapWords" android:singleLine="true" android:completionThreshold="1" android:maxLength="48"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/vehicle_color" android:textColor="#292929" android:layout_marginTop="10dp"/>
+        <Spinner android:id="@+id/vehicleColor" android:layout_width="match_parent" android:layout_height="56dp" android:contentDescription="@string/vehicle_color"/>
+    </LinearLayout>
+</ScrollView>

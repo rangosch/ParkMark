@@ -56,6 +56,11 @@ async function fixture(t,opts={}) {
         assert.equal(body.generationConfig.responseMimeType,undefined);
         if(opts.providerBadRequest)return Response.json({error:{status:"INVALID_ARGUMENT",message:"API key not valid. Please pass a valid API key.",details:[{reason:"API_KEY_INVALID"}]}},{status:400});
         assert.match(body.contents[0].parts[0].text,/distinctive permanent landmarks/);
+        if(opts.vehicle) {
+          assert.match(body.contents[0].parts[0].text,/Toyota/);
+          assert.match(body.contents[0].parts[0].text,/Corolla/);
+          assert.match(body.contents[0].parts[0].text,/Never assume ownership/);
+        }
         if(opts.providerRedirect)return new Response(null,{status:302,headers:{Location:"https://unexpected.example/api"}});
         return Response.json({candidates:[{finishReason:"STOP",content:{parts:[{text:JSON.stringify({relevantPhotos:[1],notes:"Level 3, beside the blue B7 pillar."})}]}}]});
       }
@@ -68,7 +73,7 @@ async function fixture(t,opts={}) {
     const app=await b.token({...appClaims,...appOverride});
     const headers={"content-type":"application/json",authorization:"Bearer "+id,"x-firebase-appcheck":app};
     if(missing)delete headers["x-firebase-appcheck"];
-    const r=await mf.dispatchFetch("https://worker.test"+path,{method,headers,...(method==="POST"?{body:JSON.stringify({photos:["/9j/2Q=="]})}:{})});
+    const r=await mf.dispatchFetch("https://worker.test"+path,{method,headers,...(method==="POST"?{body:JSON.stringify({photos:["/9j/2Q=="],...(opts.vehicle?{vehicle:opts.vehicle}:{})})}:{})});
     return {code:r.status,...await r.json()};
   };
   return {request,hits};
@@ -112,5 +117,12 @@ test("actual Workers runtime: provider 400 refunds account credit without bypass
   assert.equal(out.remaining,3);
   assert.equal((await request("/v1/allowance")).remaining,3);
   assert.equal((await request("/v1/notes","POST")).status,"COOLDOWN");
+  assert.equal(hits.filter(x=>x===providerURL).length,1);
+});
+
+test("actual Workers runtime: selected vehicle is contextualized in same provider request",async t=>{
+  const {request,hits}=await fixture(t,{vehicle:{make:"Toyota",model:"Corolla",year:"2022",color:"White"}});
+  const out=await request("/v1/notes","POST");
+  assert.equal(out.code,200); assert.equal(out.remaining,2);
   assert.equal(hits.filter(x=>x===providerURL).length,1);
 });

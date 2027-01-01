@@ -58,6 +58,8 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity android:name=".MyVehiclesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+
         <!-- Parking registration screen -->
         <activity
             android:name=".ParkingRegistrationActivity"
