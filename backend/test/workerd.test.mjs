@@ -86,10 +86,12 @@ test("actual Workers runtime: public-key redirects fail closed before spending q
   assert.equal((await request("/v1/allowance")).code,401);
   assert.deepEqual(hits,[authURL]);
 });
-test("actual Workers runtime: provider redirect never forwards key; reservation still counts",async t=>{
+test("actual Workers runtime: provider redirect never forwards key; failed generation returns account credit",async t=>{
   const {request,hits}=await fixture(t,{providerRedirect:true});
   const out=await request("/v1/notes","POST");
   assert.equal(out.code,502); assert.equal(out.status,"UNAVAILABLE");
-  assert.equal((await request("/v1/allowance")).remaining,2);
+  assert.equal(out.remaining,3);
+  assert.equal((await request("/v1/allowance")).remaining,3);
+  assert.equal((await request("/v1/notes","POST")).status,"COOLDOWN");
   assert.equal(hits.includes("https://unexpected.example/api"),false);
 });

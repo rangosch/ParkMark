@@ -48,12 +48,21 @@ async function gemini(env,photos) {
     body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{relevantPhotos:{type:"ARRAY",items:{type:"INTEGER"}},notes:{type:"STRING"}},required:["relevantPhotos","notes"]},maxOutputTokens:512}})
   });
   if(response.status===429)return {rateLimited:true};
-  if(!response.ok){console.warn("PARKMARK_PROVIDER", "http", response.status);throw Error("provider");}
+  if(!response.ok){
+    let reason="UNKNOWN";
+    try {
+      const error=await response.json();
+      if(typeof error.error?.status==="string"&&/^[A-Z_]{1,40}$/.test(error.error.status))reason=error.error.status;
+    } catch {}
+    console.warn("PARKMARK_PROVIDER","http",response.status,reason);
+    throw Error("provider");
+  }
   const data=await response.json();
   const candidate=data.candidates?.[0];
-  if(!candidate||candidate.finishReason!=="STOP"){console.warn("PARKMARK_PROVIDER","incomplete");throw Error("incomplete");}
+  if(!candidate||candidate.finishReason!=="STOP"){console.warn("PARKMARK_PROVIDER","incomplete",["MAX_TOKENS","SAFETY","RECITATION","OTHER"].includes(candidate?.finishReason)?candidate.finishReason:"UNKNOWN");throw Error("incomplete");}
   const content=candidate.content?.parts?.filter(p=>!p.thought&&typeof p.text==="string").map(p=>p.text).join("");
-  return {result:normalize(JSON.parse(content),photos.length)};
+  try {return {result:normalize(JSON.parse(content),photos.length)};}
+  catch {console.warn("PARKMARK_PROVIDER","invalid structured response");throw Error("response");}
 }
 function enabled(env) {
   if(!["mock","gemini"].includes(env.AI_MODE)) return false;
@@ -65,7 +74,7 @@ export function createHandler({auth=authenticate,generate=gemini}={}) {
   return async (req,env)=>{
     try {
       const path=new URL(req.url).pathname;
-      if(path==="/health"&&req.method==="GET")return reply({status:"OK",mode:env.AI_MODE==="disabled"?"disabled":"configured",revision:"auth-redirect-v2"});
+      if(path==="/health"&&req.method==="GET")return reply({status:"OK",mode:env.AI_MODE==="disabled"?"disabled":"configured",revision:"quota-refund-v3"});
       if(!((path==="/v1/allowance"&&req.method==="GET")||(path==="/v1/notes"&&req.method==="POST")))return reply({status:"NOT_FOUND"},404);
       if(!enabled(env))return reply({status:"DISABLED"},503);
       let uid;
@@ -73,23 +82,31 @@ export function createHandler({auth=authenticate,generate=gemini}={}) {
       if(!env.TESTER_UIDS.split(",").map(x=>x.trim()).includes(uid))return reply({status:"DISABLED"},403);
       const hashed=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(uid))),n=>n.toString(16).padStart(2,"0")).join("");
       const stub=env.QUOTA.get(env.QUOTA.idFromName("project-ledger-v1"));
-      const ledger=async action=>{
-        const r=await stub.fetch("https://ledger.internal/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({uid:hashed})});
+      const ledger=async (action,reservationAt)=>{
+        const r=await stub.fetch("https://ledger.internal/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({uid:hashed,reservationAt})});
         if(!r.ok)throw Error("ledger");
         return r.json();
       };
       if(path==="/v1/allowance")return reply(await ledger("status"));
       let photos;
       try{photos=validatePhotos(await limitedJson(req));}catch{return reply({status:"INVALID_PHOTOS"},400);}
-      const d=await ledger("reserve");
+      const {reservationAt,...d}=await ledger("reserve");
       if(d.status!=="OK")return reply(d,429);
       // The reservation is already durably committed before any provider request.
       if(env.AI_MODE==="mock")return reply({...d,mock:true,result:{relevantPhotos:[],notes:""}});
       try {
         const g=await generate(env,photos);
-        if(g.rateLimited){await ledger("pause");return reply({...d,status:"CLOUD_LIMIT",retryAt:Date.now()+900000},429);}
+        if(g.rateLimited){
+          await ledger("pause");
+          const refunded=await ledger("refund",reservationAt);
+          return reply({...refunded,status:"CLOUD_LIMIT",retryAt:Date.now()+900000},429);
+        }
         return reply({...d,mock:false,result:g.result});
-      } catch {return reply({...d,status:"UNAVAILABLE"},502);}
+      } catch {
+        console.warn("PARKMARK_PROVIDER","generation unsuccessful");
+        const refunded=await ledger("refund",reservationAt);
+        return reply({...refunded,status:"UNAVAILABLE"},502);
+      }
     }catch{return reply({status:"UNAVAILABLE"},503);}
   };
 }

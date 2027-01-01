@@ -8,7 +8,7 @@ const url = name=>new URL("../src/"+name,import.meta.url).href;
 const load = s=>import("data:text/javascript;base64,"+Buffer.from(s).toString("base64"));
 const {QuotaLedger} = await load((await src("ledger.mjs")).replace('import {DurableObject} from "cloudflare:workers";','class DurableObject {}').replace('"./quota.mjs"',JSON.stringify(url("quota.mjs"))));
 const {createHandler,validatePhotos,normalize} = await load((await src("worker.mjs")).replace('export {QuotaLedger} from "./ledger.mjs";','').replace('"./auth.mjs"',JSON.stringify(url("auth.mjs"))).replace('"./prompt.mjs"',JSON.stringify(url("prompt.mjs"))).replace('"./quota.mjs"',JSON.stringify(url("quota.mjs"))));
-function harness(mode="mock",daily=20,minute=20) {
+function harness(mode="mock",daily=20,minute=20,provider=async()=>({rateLimited:true})) {
   const db=new DatabaseSync(":memory:"); let alarm=null;
   const storage={sql:{exec(query,...args) {
     if(!args.length&&query.includes(";")){db.exec(query);return {};}
@@ -21,7 +21,7 @@ function harness(mode="mock",daily=20,minute=20) {
   const ledger=new QuotaLedger({storage},env);
   env.QUOTA={idFromName:()=>0,get:()=>({fetch:(url,opts)=>ledger.fetch(new Request(url,opts))})};
   let calls=0;
-  const handler=createHandler({auth:async req=>{const uid=req.headers.get("test-user");if(!uid)throw Error();return uid;},generate:async()=>{calls++;return {rateLimited:true};}});
+  const handler=createHandler({auth:async req=>{const uid=req.headers.get("test-user");if(!uid)throw Error();return uid;},generate:async()=>{calls++;return provider();}});
   const request=async(uid,method="POST",body={photos:["/9j/2Q=="]})=>{
     const response=await handler(new Request("https://worker.test/v1/"+(method==="GET"?"allowance":"notes"),{method,headers:{"test-user":uid,"content-type":"application/json"},...(method==="POST"?{body:JSON.stringify(body)}:{})}),env);
     return {code:response.status,...await response.json()};
@@ -57,10 +57,10 @@ test("disabled, unauthorized, unknown tester and invalid photos do not spend",as
   assert.equal((await h.request("a","POST",{photos:["bad"]})).code,400);
   assert.equal((await h.request("a","GET")).remaining,3);
 });
-test("provider 429 spends only the sender's reservation and stops new requests globally",async()=>{
+test("provider 429 refunds sender credit and stops new requests globally",async()=>{
   const h=harness("gemini");
   assert.equal((await h.request("a")).status,"CLOUD_LIMIT");
-  assert.equal((await h.request("a","GET")).remaining,2);
+  assert.equal((await h.request("a","GET")).remaining,3);
   assert.equal((await h.request("b")).status,"CLOUD_LIMIT");
   assert.equal((await h.request("b","GET")).remaining,3);
   assert.equal(h.calls(),1);
@@ -69,4 +69,17 @@ test("schema and photo validation",()=>{
   assert.deepEqual(normalize({relevantPhotos:[1],notes:" Near  B2 "},1),{relevantPhotos:[1],notes:"Near B2"});
   assert.throws(()=>normalize({relevantPhotos:[1,1],notes:""},1));
   assert.throws(()=>validatePhotos({photos:Array(6).fill("/9j/2Q==")}));
+});
+
+test("provider failure refunds account credit, but cooldown and global budget still count",async()=>{
+  const h=harness("gemini",1,1,async()=>{throw Error("provider");});
+  const failed=await h.request("a");
+  assert.equal(failed.code,502);
+  assert.equal(failed.remaining,3);
+  assert.equal((await h.request("a","GET")).remaining,3);
+  assert.equal((await h.request("a")).status,"COOLDOWN");
+  assert.equal((await h.request("b")).status,"CLOUD_LIMIT");
+  assert.equal(h.calls(),1);
+  assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM attempts").get().n,1);
+  assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM refunds").get().n,1);
 });
