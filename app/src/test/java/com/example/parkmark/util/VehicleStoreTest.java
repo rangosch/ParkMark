@@ -17,7 +17,7 @@ public class VehicleStoreTest {
         return new VehicleStore(context, key, () -> true);
     }
 
-    @Test public void firstOfferAndNoticeStayDismissedAfterAddingAndRemoving() {
+    @Test public void offerReturnsAfterRemovingTheLastVehicle() {
         VehicleStore a = store("account-a");
         assertTrue(a.shouldOffer());
         assertFalse(a.noticeAccepted());
@@ -27,7 +27,7 @@ public class VehicleStoreTest {
         assertEquals(v.id, a.defaultVehicle().id);
         a.remove(v.id);
         assertTrue(store("account-a").list().isEmpty());
-        assertFalse(store("account-a").shouldOffer());
+        assertTrue(store("account-a").shouldOffer());
         assertTrue(store("account-a").noticeAccepted());
     }
 

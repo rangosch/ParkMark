@@ -165,7 +165,7 @@ public final class VehicleStore {
         JSONArray array = new JSONArray();
         for (Vehicle v : all) array.put(v.json());
         if (!prefs.edit().putString(prefix + "vehicles", array.toString()).putString(prefix + "default", selected)
-                .putBoolean(prefix + "offerDone", true).putBoolean(prefix + "noticeAccepted", accepted).commit())
+                .putBoolean(prefix + "offerDone", !all.isEmpty()).putBoolean(prefix + "noticeAccepted", accepted).commit())
             throw new IllegalStateException("Could not save vehicle.");
     }
 }
