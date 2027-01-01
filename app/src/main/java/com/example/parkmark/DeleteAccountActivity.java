@@ -107,28 +107,40 @@ public class DeleteAccountActivity extends AppCompatActivity {
             }
 
             password.setText("");
-            repository.clearAccountData(error -> {
-                if (error != null) {
+            // Delete the cloud copy first, while the account can still authorize it.
+            com.example.parkmark.util.VehicleCloud.delete(user.getUid()).addOnCompleteListener(cloudTask -> {
+                if (!cloudTask.isSuccessful()) {
                     setBusy(false);
-                    message("Could not remove all local data. Please try again.");
+                    message("Could not delete your cloud data. Check your connection and try again.");
                     return;
                 }
+                deleteLocalDataAndAccount();
+            });
+        });
+    }
 
-                user.delete().addOnCompleteListener(deleteTask -> {
-                    if (deleteTask.isSuccessful()) {
-                        repository.releaseAccount();
-                        FirebaseUser current = auth.getCurrentUser();
-                        if (current != null && user.getUid().equals(current.getUid())) {
-                            auth.signOut();
-                        }
-                        message("Account deleted successfully.");
-                        openLogin();
-                    } else {
-                        repository.resumeAccount();
-                        setBusy(false);
-                        message("Local data was removed, but the account could not be deleted. Please try again.");
+    private void deleteLocalDataAndAccount() {
+        repository.clearAccountData(error -> {
+            if (error != null) {
+                setBusy(false);
+                message("Could not remove all local data. Please try again.");
+                return;
+            }
+
+            user.delete().addOnCompleteListener(deleteTask -> {
+                if (deleteTask.isSuccessful()) {
+                    repository.releaseAccount();
+                    FirebaseUser current = auth.getCurrentUser();
+                    if (current != null && user.getUid().equals(current.getUid())) {
+                        auth.signOut();
                     }
-                });
+                    message("Account deleted successfully.");
+                    openLogin();
+                } else {
+                    repository.resumeAccount();
+                    setBusy(false);
+                    message("Local data was removed, but the account could not be deleted. Please try again.");
+                }
             });
         });
     }

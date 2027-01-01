@@ -17,6 +17,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.example.parkmark.data.ParkRepository;
 import com.example.parkmark.util.VehicleCatalog;
+import com.example.parkmark.util.VehicleCloud;
 import com.example.parkmark.util.VehicleStore;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.ArrayList;
@@ -42,6 +43,11 @@ public class MyVehiclesActivity extends AppCompatActivity {
         findViewById(R.id.vehiclesAdd).setOnClickListener(v -> startAdd());
         render();
         if (saved == null && getIntent().getBooleanExtra(EXTRA_ADD, false)) startAdd();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (store != null) VehicleCloud.listen(this, store, this::render);
     }
 
     @Override protected void onResume() {

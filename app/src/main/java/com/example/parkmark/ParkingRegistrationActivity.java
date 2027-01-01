@@ -29,6 +29,7 @@ import com.example.parkmark.data.*;
 import com.example.parkmark.util.PhotoStorage;
 import com.example.parkmark.util.ParkingNotesAi;
 import com.example.parkmark.util.VehicleStore;
+import com.example.parkmark.util.VehicleCloud;
 import com.google.android.gms.location.CurrentLocationRequest;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
@@ -51,6 +52,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
     private Submission submission;
     private VehicleStore vehicles;
     private String selectedVehicleId = "";
+    private boolean vehicleChoiceMade;
     private boolean vehicleOfferSkipped; // "Not now" hides the offer for this parking form only.
     private final ActivityResultLauncher<Intent> vehicleRegistration = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -156,6 +158,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
             String path = saved.getString("camera");
             if (path != null) cameraFile = new File(path);
         }
+        vehicleChoiceMade = saved != null && saved.getBoolean("vehicleChoiceMade");
         vehicleOfferSkipped = saved != null && saved.getBoolean("vehicleOfferSkipped");
         updateLocationText(); preview(); updateVehicleSection();
         submission.result.observe(this, success -> {
@@ -298,6 +301,16 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                 }, index -> { });
         updateAiButton();
     }
+    @Override protected void onStart() {
+        super.onStart();
+        if (vehicles != null) VehicleCloud.listen(this, vehicles, () -> {
+            // A vehicle restored from the cloud becomes the selection if none was chosen yet.
+            VehicleStore.Vehicle preferred = vehicles.defaultVehicle();
+            if (selectedVehicleId.isEmpty() && !vehicleChoiceMade && preferred != null) selectedVehicleId = preferred.id;
+            updateVehicleSection();
+        });
+    }
+
     @Override protected void onResume() {
         super.onResume();
         updateVehicleSection();
@@ -332,6 +345,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         new MaterialAlertDialogBuilder(this).setTitle(R.string.vehicles_choose)
                 .setSingleChoiceItems(choices, checked, (d, i) -> {
                     selectedVehicleId = i == 0 ? "" : all.get(i - 1).id;
+                    vehicleChoiceMade = true;
                     d.dismiss(); updateVehicleSection();
                 }).setNegativeButton(android.R.string.cancel, null).show();
     }
@@ -508,6 +522,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
     // Keep draft coordinates, photos, and camera state through rotation.
     @Override protected void onSaveInstanceState(Bundle out) {
         out.putBoolean("vehicleOfferSkipped", vehicleOfferSkipped);
+        out.putBoolean("vehicleChoiceMade", vehicleChoiceMade);
         out.putString("vehicleId", selectedVehicleId);
         out.putBoolean("locating", locating);
         out.putBoolean("coordinates", hasCoordinates); out.putDouble("lat", latitude); out.putDouble("lon", longitude);
