@@ -104,3 +104,11 @@ test("optional vehicle profile rejects private or extra fields before reservatio
   assert.equal((await h.request("a","POST",{photos:["/9j/2Q=="],vehicle})).code,200);
   assert.equal((await h.request("a","GET")).remaining,2);
 });
+test("admin skips account and global quotas without using other users' capacity",async()=>{
+  const h=harness("mock",1,1);
+  h.env.ADMIN_UIDS="boss";
+  for(let i=0;i<5;i++)assert.equal((await h.request("boss")).status,"OK");
+  assert.equal((await h.request("boss","GET")).remaining,-1);
+  assert.equal((await h.request("a")).status,"OK");
+  assert.equal((await h.request("x")).code,403);
+});

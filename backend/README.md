@@ -17,6 +17,13 @@ network call. Both Google fetches now use redirect: "manual" and reject
 non-successful status codes without following redirects. This preserves
 signature checks and prevents API-key forwarding. No Android rebuild needed.
 
+## Admin accounts
+
+Set the optional `ADMIN_UIDS` secret (comma-separated Firebase UIDs) to exempt
+those accounts from the per-account, cooldown and global app quotas:
+`npx wrangler secret put ADMIN_UIDS --config wrangler.cloud.jsonc`.
+Gemini's own rate limits still apply.
+
 ## Deploy to the existing Worker (Windows PowerShell)
 
 From the ParkMark repository root, with Node 22.19+ (Node 24 recommended),
