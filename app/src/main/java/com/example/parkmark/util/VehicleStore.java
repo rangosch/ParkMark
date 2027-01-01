@@ -15,9 +15,12 @@ public final class VehicleStore {
     private final SharedPreferences prefs;
     private final java.util.function.BooleanSupplier accountAvailable;
     private final String prefix;
+    private String cloudUid; // Null in local tests.
 
     public VehicleStore(Context context, ParkRepository repository) {
         this(context, repository.getAccountKey(), repository::isAvailableForAi);
+        com.google.firebase.auth.FirebaseUser user = AuthSession.currentUser();
+        if (user != null && repository.ownsCurrentUser()) cloudUid = user.getUid();
     }
 
     VehicleStore(Context context, String accountKey, java.util.function.BooleanSupplier accountAvailable) {
@@ -151,7 +154,10 @@ public final class VehicleStore {
 
     public void setDefault(String id) {
         synchronized (VehicleStore.class) {
-            if (available() && find(id) != null) prefs.edit().putString(prefix + "default", id).apply();
+            if (available() && find(id) != null) {
+                prefs.edit().putString(prefix + "default", id).apply();
+                push();
+            }
         }
     }
 
@@ -161,5 +167,29 @@ public final class VehicleStore {
         if (!prefs.edit().putString(prefix + "vehicles", array.toString()).putString(prefix + "default", selected)
                 .putBoolean(prefix + "noticeAccepted", accepted).commit())
             throw new IllegalStateException("Could not save vehicle.");
+        push();
+    }
+
+    private void push() {
+        if (cloudUid != null && available()) VehicleCloud.push(cloudUid,
+                prefs.getString(prefix + "vehicles", "[]"), prefs.getString(prefix + "default", ""),
+                prefs.getBoolean(prefix + "noticeAccepted", false));
+    }
+
+    // Replace the local copy with the cloud one, without writing it back.
+    void applyCloud(String vehicles, String selected, boolean accepted) {
+        synchronized (VehicleStore.class) {
+            if (!available()) return;
+            try { new JSONArray(vehicles); }
+            catch (org.json.JSONException invalid) { return; }
+            prefs.edit().putString(prefix + "vehicles", vehicles).putString(prefix + "default", selected)
+                    .putBoolean(prefix + "noticeAccepted", accepted).apply();
+        }
+    }
+
+    void uploadExisting() {
+        synchronized (VehicleStore.class) {
+            if (!list().isEmpty()) push();
+        }
     }
 }
