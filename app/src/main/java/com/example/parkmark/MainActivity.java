@@ -55,6 +55,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
+    private com.example.parkmark.util.ParkingCloud cloud;
     private static final ExecutorService PHOTOS = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ParkRepository repository;
@@ -121,6 +122,7 @@ public class MainActivity extends AppCompatActivity {
         androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
                 .setAppearanceLightNavigationBars(true);
         repository = ParkRepository.get(this);
+        cloud = new com.example.parkmark.util.ParkingCloud(this, repository);
         parkingMap = new ParkingMap(this);
         alerts = new AlertsController(this, repository, this::message, this::requestNotifications);
         permits = new PermitsController(this, repository, this::message, this::requestNotifications);
@@ -137,6 +139,7 @@ public class MainActivity extends AppCompatActivity {
         repository.state().observe(this, snapshot -> {
             state = snapshot;
             renderState();
+            cloud.sync();
         });
         repository.refresh(error -> { if (error != null) message("Could not load parking data. Please reopen the app."); });
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
@@ -755,6 +758,7 @@ public class MainActivity extends AppCompatActivity {
     };
     @Override protected void onStart() {
         super.onStart();
+        if (cloud != null) cloud.start();
         if (!hasAuthenticatedUser()) {
             redirectToLogin();
             return;
@@ -796,6 +800,7 @@ public class MainActivity extends AppCompatActivity {
     }
     // Cancel location requests when this screen leaves view.
     @Override protected void onStop() {
+        if (cloud != null) cloud.stop();
         locationGeneration++;
         if (locationRequest != null) locationRequest.cancel();
         locating = false;

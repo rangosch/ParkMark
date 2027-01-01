@@ -22,9 +22,10 @@ import java.util.Map;
                 ParkingLocation.class,
                 ParkingPhoto.class,
                 ParkingTimer.class,
-                ParkingPermit.class
+                ParkingPermit.class,
+                SyncRecord.class
         },
-        version = 2,
+        version = 3,
         exportSchema = true
 )
 public abstract class ParkDatabase extends RoomDatabase {
@@ -39,6 +40,19 @@ public abstract class ParkDatabase extends RoomDatabase {
                 public void migrate(SupportSQLiteDatabase database) {
                     database.execSQL(
                             "ALTER TABLE parking_locations ADD COLUMN garageName TEXT NOT NULL DEFAULT ''"
+                    );
+                }
+            };
+
+    public static final Migration MIGRATION_2_3 =
+            new Migration(2, 3) {
+
+                @Override
+                public void migrate(SupportSQLiteDatabase database) {
+                    database.execSQL(
+                            "CREATE TABLE IF NOT EXISTS `sync_records` (`kind` TEXT NOT NULL, "
+                                    + "`cloudId` TEXT NOT NULL, `localId` INTEGER NOT NULL, "
+                                    + "`base` TEXT NOT NULL, PRIMARY KEY(`kind`, `cloudId`))"
                     );
                 }
             };
@@ -75,7 +89,7 @@ public abstract class ParkDatabase extends RoomDatabase {
                             ParkDatabase.class,
                             "parkmark_" + accountKey(uid) + ".db"
                     )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build();
 
             databases.put(uid, database);

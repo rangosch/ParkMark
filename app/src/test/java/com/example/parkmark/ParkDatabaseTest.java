@@ -104,7 +104,7 @@ public class ParkDatabaseTest {
                 old.setVersion(1);
             }
             ParkDatabase upgraded = Room.databaseBuilder(context, ParkDatabase.class, name)
-                    .addMigrations(ParkDatabase.MIGRATION_1_2).allowMainThreadQueries().build();
+                    .addMigrations(ParkDatabase.MIGRATION_1_2, ParkDatabase.MIGRATION_2_3).allowMainThreadQueries().build();
             try {
                 ParkingLocation location = upgraded.dao().current();
                 assertEquals("", location.garageName);

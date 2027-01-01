@@ -108,7 +108,10 @@ public class DeleteAccountActivity extends AppCompatActivity {
 
             password.setText("");
             // Delete the cloud copy first, while the account can still authorize it.
-            com.example.parkmark.util.VehicleCloud.delete(user.getUid()).addOnCompleteListener(cloudTask -> {
+            com.example.parkmark.util.ParkingCloud.deleteAll(user.getUid()).continueWithTask(parkings -> {
+                if (!parkings.isSuccessful()) return parkings;
+                return com.example.parkmark.util.VehicleCloud.delete(user.getUid());
+            }).addOnCompleteListener(cloudTask -> {
                 if (!cloudTask.isSuccessful()) {
                     setBusy(false);
                     message("Could not delete your cloud data. Check your connection and try again.");

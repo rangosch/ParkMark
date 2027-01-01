@@ -9,6 +9,11 @@ import java.util.List;
 // Keep SQL and ownership checks in one place; callers run these methods off the UI thread.
 @Dao
 public interface ParkDao {
+    @Query("SELECT * FROM sync_records WHERE kind = :kind") List<SyncRecord> syncRecords(String kind);
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE) void putSyncRecord(SyncRecord record);
+    @Query("DELETE FROM sync_records WHERE kind = :kind AND cloudId = :cloudId")
+    void deleteSyncRecord(String kind, String cloudId);
+
     @Query("SELECT * FROM users WHERE id = 1") UserProfile getUser();
     @Insert void insertUser(UserProfile user);
     @Update void updateUser(UserProfile user);
