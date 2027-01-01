@@ -87,14 +87,8 @@ public final class VehicleStore {
         return all.isEmpty() ? null : all.get(0);
     }
 
-    public boolean shouldOffer() { return available() && !prefs.getBoolean(prefix + "offerDone", false) && list().isEmpty(); }
+    public boolean shouldOffer() { return available() && list().isEmpty(); }
     public boolean noticeAccepted() { return available() && prefs.getBoolean(prefix + "noticeAccepted", false); }
-
-    public void dismissOffer() {
-        synchronized (VehicleStore.class) {
-            if (available()) prefs.edit().putBoolean(prefix + "offerDone", true).apply();
-        }
-    }
 
     public static boolean validName(String value) {
         return value != null && value.length() >= 1 && value.length() <= 48
@@ -165,7 +159,7 @@ public final class VehicleStore {
         JSONArray array = new JSONArray();
         for (Vehicle v : all) array.put(v.json());
         if (!prefs.edit().putString(prefix + "vehicles", array.toString()).putString(prefix + "default", selected)
-                .putBoolean(prefix + "offerDone", !all.isEmpty()).putBoolean(prefix + "noticeAccepted", accepted).commit())
+                .putBoolean(prefix + "noticeAccepted", accepted).commit())
             throw new IllegalStateException("Could not save vehicle.");
     }
 }

@@ -51,6 +51,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
     private Submission submission;
     private VehicleStore vehicles;
     private String selectedVehicleId = "";
+    private boolean vehicleOfferSkipped; // "Not now" hides the offer for this parking form only.
     private final ActivityResultLauncher<Intent> vehicleRegistration = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (vehicles != null && result.getResultCode() == RESULT_OK) {
@@ -118,7 +119,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                 vehicleRegistration.launch(new Intent(this, MyVehiclesActivity.class).putExtra(MyVehiclesActivity.EXTRA_ADD, true));
         });
         findViewById(R.id.firstVehicleSkip).setOnClickListener(v -> {
-            if (vehicles != null && !submission.saving) { vehicles.dismissOffer(); updateVehicleSection(); }
+            if (!submission.saving) { vehicleOfferSkipped = true; updateVehicleSection(); }
         });
         findViewById(R.id.parkingVehicleChoice).setOnClickListener(v -> chooseVehicle());
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (view, insets) -> {
@@ -155,10 +156,11 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
             String path = saved.getString("camera");
             if (path != null) cameraFile = new File(path);
         }
+        vehicleOfferSkipped = saved != null && saved.getBoolean("vehicleOfferSkipped");
         updateLocationText(); preview(); updateVehicleSection();
         submission.result.observe(this, success -> {
             if (success == null) return;
-            if (success) { if (vehicles != null) vehicles.dismissOffer(); setResult(RESULT_OK); finish(); }
+            if (success) { setResult(RESULT_OK); finish(); }
             else { message("Could not save parking. Your previous parking was kept. Please try again."); busy(false); }
         });
         submission.aiResult.observe(this, result -> {
@@ -308,7 +310,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         List<VehicleStore.Vehicle> all = vehicles.list();
         VehicleStore.Vehicle current = vehicles.find(selectedVehicleId);
         if (current == null) selectedVehicleId = "";
-        findViewById(R.id.vehicleIntroPanel).setVisibility(vehicles.shouldOffer() ? View.VISIBLE : View.GONE);
+        findViewById(R.id.vehicleIntroPanel).setVisibility(vehicles.shouldOffer() && !vehicleOfferSkipped ? View.VISIBLE : View.GONE);
         TextView choice = findViewById(R.id.parkingVehicleChoice);
         choice.setVisibility(all.isEmpty() ? View.GONE : View.VISIBLE);
         choice.setText(getString(R.string.vehicles_for_parking,
@@ -505,6 +507,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
     }
     // Keep draft coordinates, photos, and camera state through rotation.
     @Override protected void onSaveInstanceState(Bundle out) {
+        out.putBoolean("vehicleOfferSkipped", vehicleOfferSkipped);
         out.putString("vehicleId", selectedVehicleId);
         out.putBoolean("locating", locating);
         out.putBoolean("coordinates", hasCoordinates); out.putDouble("lat", latitude); out.putDouble("lon", longitude);

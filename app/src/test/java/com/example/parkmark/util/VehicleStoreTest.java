@@ -17,7 +17,7 @@ public class VehicleStoreTest {
         return new VehicleStore(context, key, () -> true);
     }
 
-    @Test public void offerReturnsAfterRemovingTheLastVehicle() {
+    @Test public void offerShowsWheneverNoVehicleIsSaved() {
         VehicleStore a = store("account-a");
         assertTrue(a.shouldOffer());
         assertFalse(a.noticeAccepted());
@@ -29,15 +29,6 @@ public class VehicleStoreTest {
         assertTrue(store("account-a").list().isEmpty());
         assertTrue(store("account-a").shouldOffer());
         assertTrue(store("account-a").noticeAccepted());
-    }
-
-    @Test public void skippingOfferDoesNotDismissNoticeForFutureMenuAdd() {
-        VehicleStore a = store("account-a");
-        a.dismissOffer();
-        assertFalse(store("account-a").shouldOffer());
-        assertFalse(a.noticeAccepted());
-        a.add("Honda", "Civic", "", "Blue", false);
-        assertTrue(a.noticeAccepted());
     }
 
     @Test public void accountsAreIsolatedAndDeletionClearsOnlyOne() {
