@@ -2,7 +2,11 @@
 
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="sharedpref" path="parkmark_vehicles.xml" />
 
     </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="parkmark_vehicles.xml" />
+    </device-transfer>
 
 </data-extraction-rules>

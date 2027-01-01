@@ -1,0 +1,53 @@
+name: Deploy ParkMark AI
+
+on:
+  push:
+    branches: [feature/firebase-auth]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/deploy-parkmark-ai.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parkmark-ai-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/feature/firebase-auth'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - name: Deploy existing Worker
+        run: npx --no-install wrangler deploy --config wrangler.cloud.jsonc --keep-vars
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '5b58b1490b8f3239a8473ca2730f15dd'
+      - name: Verify deployed revision
+        run: |
+          for attempt in {1..20}; do
+            if curl --fail --silent --show-error --connect-timeout 10 --max-time 15 -H 'Cache-Control: no-cache' 'https://parkmark-ai.parkmark.workers.dev/health' -o /tmp/parkmark-health.json &&
+              node --input-type=module -e "import {readFileSync} from 'node:fs'; const r=JSON.parse(readFileSync('/tmp/parkmark-health.json','utf8')); console.log(r); if(r.status!=='OK'||r.revision!=='vehicle-context-v5') process.exit(1)"; then
+              exit 0
+            fi
+            echo "Waiting for deployed revision (attempt ${attempt}/20)"
+            if [ "$attempt" -lt 20 ]; then sleep 3; fi
+          done
+          echo "::error::Expected Worker revision did not become reachable."
+          exit 1

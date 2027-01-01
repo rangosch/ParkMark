@@ -49,6 +49,20 @@
             android:padding="24dp">
 
             <TextView android:id="@+id/registrationTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/edit_parking" android:textSize="24sp" android:textStyle="bold" android:textColor="#292929"/>
+            <LinearLayout android:id="@+id/vehicleIntroPanel" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:visibility="gone" android:padding="12dp" android:background="@drawable/bg_notes"
+                android:layout_marginTop="16dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/vehicles_offer_body" android:textColor="#292929" android:textSize="14sp"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/firstVehicleAdd" android:layout_width="match_parent" android:layout_height="48dp"
+                    android:text="@string/vehicles_add" android:textAllCaps="false" app:backgroundTint="#FF8A00" app:cornerRadius="12dp"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/firstVehicleSkip" style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/vehicles_not_now" android:textAllCaps="false"/>
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton android:id="@+id/parkingVehicleChoice"
+                style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:layout_marginTop="16dp" android:visibility="gone" android:textAllCaps="false"
+                app:icon="@drawable/ic_car" app:iconGravity="start" app:cornerRadius="12dp"/>
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -128,6 +142,39 @@
                 android:textSize="16sp"
 
                 android:maxLength="250" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/generateNotesButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:visibility="gone"
+                android:text="@string/ai_generate_notes"
+                android:textAllCaps="false"
+                android:textColor="#A84F00"
+                app:backgroundTint="#FFF3E6"
+                app:cornerRadius="16dp" />
+
+            <TextView
+                android:id="@+id/aiUsageText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center"
+                android:textColor="#595959"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/aiFeedbackText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center"
+                android:textColor="#6B6158"
+                android:textSize="13sp"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/saveNotesButton"

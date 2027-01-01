@@ -23,14 +23,17 @@ public class PhotoStorageTest {
         Bitmap original = Bitmap.createBitmap(3200, 1600, Bitmap.Config.ARGB_8888);
         try (FileOutputStream output = new FileOutputStream(source)) { original.compress(Bitmap.CompressFormat.JPEG, 90, output); }
         original.recycle();
-        String path = PhotoStorage.importPhoto(context, Uri.fromFile(source));
+        String path = PhotoStorage.importPhoto(context, Uri.fromFile(source), "accountA");
+        String otherPath = PhotoStorage.importPhoto(context, Uri.fromFile(source), "accountB");
         assertTrue(source.delete());
         Bitmap saved = PhotoStorage.decode(context, path, 1024);
         assertTrue(saved.getWidth() <= 1024);
         assertTrue(saved.getHeight() <= 1024);
         saved.recycle();
         assertTrue(new File(context.getFilesDir(), path).exists());
-        PhotoStorage.delete(context, path);
+        PhotoStorage.deleteAccountPhotos(context, "accountA");
+        assertTrue(new File(context.getFilesDir(), otherPath).exists());
+        PhotoStorage.deleteAccountPhotos(context, "accountB");
         assertFalse(new File(context.getFilesDir(), path).exists());
     }
 }

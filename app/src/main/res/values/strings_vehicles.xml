@@ -1,0 +1,31 @@
+<resources>
+    <string name="vehicles_title">My Vehicles</string>
+    <string name="vehicles_back">Back</string>
+    <string name="vehicles_add">Add vehicle</string>
+    <string name="vehicles_edit">Edit vehicle</string>
+    <string name="vehicles_empty">No vehicles saved. Add one to help ParkMark identify your car.</string>
+    <string name="vehicles_count">%1$d / %2$d vehicles</string>
+    <string name="vehicles_default">Default vehicle</string>
+    <string name="vehicles_set_default">Set as default</string>
+    <string name="vehicles_remove">Remove</string>
+    <string name="vehicles_remove_title">Remove this vehicle?</string>
+    <string name="vehicles_remove_body">Existing parking notes will stay unchanged.</string>
+    <string name="vehicles_notice_title">Help ParkMark find your vehicle</string>
+    <string name="vehicles_notice_body">Adding a vehicle helps ParkMark identify it in parking photos. Your vehicle details stay on this device unless you request AI notes, when the details and photos may be sent to Google Gemini through ParkMark. AI may be inaccurate. For testing, use fictional vehicle details and synthetic photos only. Avoid license plates and personal information. You can remove vehicles anytime from My Vehicles.</string>
+    <string name="vehicles_continue">Continue</string>
+    <string name="vehicles_not_now">Not now</string>
+    <string name="vehicles_offer_body">Add a vehicle once to help AI recognize it in parking photos.</string>
+    <string name="vehicles_no_selection">No vehicle</string>
+    <string name="vehicles_for_parking">Vehicle: %1$s</string>
+    <string name="vehicles_choose">Choose vehicle</string>
+    <string name="vehicle_make">Make</string>
+    <string name="vehicle_model">Model</string>
+    <string name="vehicle_year">Year (optional)</string>
+    <string name="vehicle_color">Color</string>
+    <string name="vehicles_find_models">Find models</string>
+    <string name="vehicles_manual">Enter the model manually.</string>
+    <string name="vehicles_select_make">Select a make or enter the model manually.</string>
+    <string name="vehicles_loading_models">Finding models…</string>
+    <string name="vehicles_profile_changed">Vehicle selection changed. Generate notes again if needed.</string>
+    <string name="vehicles_save">Save vehicle</string>
+</resources>

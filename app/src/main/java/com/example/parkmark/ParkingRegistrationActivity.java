@@ -27,6 +27,8 @@ import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import com.example.parkmark.data.*;
 import com.example.parkmark.util.PhotoStorage;
+import com.example.parkmark.util.ParkingNotesAi;
+import com.example.parkmark.util.VehicleStore;
 import com.google.android.gms.location.CurrentLocationRequest;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
@@ -47,11 +49,40 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
     private CancellationTokenSource request;
     private boolean locating;
     private Submission submission;
+    private VehicleStore vehicles;
+    private String selectedVehicleId = "";
+    private boolean vehicleOfferSkipped; // "Not now" hides the offer for this parking form only.
+    private final ActivityResultLauncher<Intent> vehicleRegistration = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (vehicles != null && result.getResultCode() == RESULT_OK) {
+                    VehicleStore.Vehicle v = vehicles.defaultVehicle();
+                    selectedVehicleId = v == null ? "" : v.id;
+                }
+                updateVehicleSection();
+            });
 
     // Keep a pending commit alive across activity recreation and prevent duplicate saves.
     public static class Submission extends ViewModel {
         public boolean saving;
+        public boolean generatingNotes;
+        public final MutableLiveData<AiResult> aiResult = new MutableLiveData<>();
         public final MutableLiveData<Boolean> result = new MutableLiveData<>();
+    }
+
+    public static class AiResult {
+        final ParkRepository repository;
+        final ArrayList<String> photos;
+        final String notes;
+        final String vehicleId;
+        final ParkingNotesAi.Result suggestion;
+
+        AiResult(ParkRepository repository, ArrayList<String> photos, String notes, String vehicleId, ParkingNotesAi.Result suggestion) {
+            this.repository = repository;
+            this.photos = photos;
+            this.notes = notes;
+            this.vehicleId = vehicleId;
+            this.suggestion = suggestion;
+        }
     }
 
     private final ActivityResultLauncher<String[]> permission = registerForActivityResult(
@@ -78,6 +109,19 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         super.onCreate(saved);
         submission = new ViewModelProvider(this).get(Submission.class);
         setContentView(R.layout.activity_parking_form);
+        try {
+            vehicles = new VehicleStore(this, ParkRepository.get(this));
+            VehicleStore.Vehicle preferred = vehicles.defaultVehicle();
+            selectedVehicleId = saved == null ? (preferred == null ? "" : preferred.id) : saved.getString("vehicleId", "");
+        } catch (IllegalStateException ignored) { }
+        findViewById(R.id.firstVehicleAdd).setOnClickListener(v -> {
+            if (vehicles != null && vehicles.shouldOffer() && !submission.saving && !submission.generatingNotes)
+                vehicleRegistration.launch(new Intent(this, MyVehiclesActivity.class).putExtra(MyVehiclesActivity.EXTRA_ADD, true));
+        });
+        findViewById(R.id.firstVehicleSkip).setOnClickListener(v -> {
+            if (!submission.saving) { vehicleOfferSkipped = true; updateVehicleSection(); }
+        });
+        findViewById(R.id.parkingVehicleChoice).setOnClickListener(v -> chooseVehicle());
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (view, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
@@ -99,6 +143,8 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         });
         findViewById(R.id.takePhotoButton).setOnClickListener(v -> takePhoto());
         findViewById(R.id.saveNotesButton).setOnClickListener(v -> save());
+        findViewById(R.id.generateNotesButton).setVisibility(View.VISIBLE);
+        findViewById(R.id.generateNotesButton).setOnClickListener(v -> confirmAiNotes());
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { cancel(); }
         });
@@ -110,11 +156,50 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
             String path = saved.getString("camera");
             if (path != null) cameraFile = new File(path);
         }
-        updateLocationText(); preview();
+        vehicleOfferSkipped = saved != null && saved.getBoolean("vehicleOfferSkipped");
+        updateLocationText(); preview(); updateVehicleSection();
         submission.result.observe(this, success -> {
             if (success == null) return;
             if (success) { setResult(RESULT_OK); finish(); }
             else { message("Could not save parking. Your previous parking was kept. Please try again."); busy(false); }
+        });
+        submission.aiResult.observe(this, result -> {
+            updateAiButton();
+            if (result == null) return;
+            reloadAiAllowance();
+            submission.aiResult.setValue(null);
+            if (isFinishing() || submission.saving || !result.repository.isAvailableForAi()) return;
+            if (!selectedVehicleId.equals(result.vehicleId)) { message(getString(R.string.vehicles_profile_changed)); return; }
+            if (!sources.equals(result.photos)) {
+                message(getString(R.string.ai_photos_changed));
+                return;
+            }
+            if (result.suggestion.status != ParkingNotesAi.Status.OK
+                    && result.suggestion.status != ParkingNotesAi.Status.NO_DETAILS) {
+                int feedback;
+                switch (result.suggestion.status) {
+                    case NO_RELEVANT_PHOTOS: feedback = R.string.ai_no_relevant_photos; break;
+                    case NO_DETAILS: feedback = R.string.ai_no_details; break;
+                    case DAILY_LIMIT: feedback = R.string.ai_daily_limit; break;
+                    case COOLDOWN: feedback = R.string.ai_cooldown; break;
+                    case CLOUD_LIMIT: feedback = R.string.ai_cloud_limit; break;
+                    case DISABLED: feedback = R.string.ai_cloud_disabled; break;
+                    case MOCK: feedback = R.string.ai_cloud_mock; break;
+                    default: feedback = R.string.ai_unavailable;
+                }
+                showAiFeedback(feedback);
+                return;
+            }
+            if (!((EditText) findViewById(R.id.notesInput)).getText().toString().equals(result.notes)) {
+                message(getString(R.string.ai_notes_changed));
+                return;
+            }
+            EditText notes = findViewById(R.id.notesInput);
+            notes.setText(result.suggestion.status == ParkingNotesAi.Status.NO_DETAILS
+                    ? getString(R.string.ai_no_landmarks_note)
+                    : result.suggestion.notes);
+            notes.setSelection(notes.getText().length());
+            showAiFeedback(0);
         });
         busy(submission.saving);
         if (saved == null || (saved.getBoolean("locating") && !submission.saving)) {
@@ -211,7 +296,128 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                     if (removed.startsWith("file:")) new File(Uri.parse(removed).getPath()).delete();
                     preview();
                 }, index -> { });
+        updateAiButton();
     }
+    @Override protected void onResume() {
+        super.onResume();
+        updateVehicleSection();
+        updateAiButton();
+        reloadAiAllowance();
+    }
+
+    private void updateVehicleSection() {
+        if (vehicles == null || !vehicles.available()) return;
+        List<VehicleStore.Vehicle> all = vehicles.list();
+        VehicleStore.Vehicle current = vehicles.find(selectedVehicleId);
+        if (current == null) selectedVehicleId = "";
+        findViewById(R.id.vehicleIntroPanel).setVisibility(vehicles.shouldOffer() && !vehicleOfferSkipped ? View.VISIBLE : View.GONE);
+        TextView choice = findViewById(R.id.parkingVehicleChoice);
+        choice.setVisibility(all.isEmpty() ? View.GONE : View.VISIBLE);
+        choice.setText(getString(R.string.vehicles_for_parking,
+                current == null ? getString(R.string.vehicles_no_selection) : current.label()));
+        choice.setEnabled(!submission.saving && !submission.generatingNotes);
+        findViewById(R.id.firstVehicleAdd).setEnabled(!submission.saving && !submission.generatingNotes);
+    }
+
+    private void chooseVehicle() {
+        if (vehicles == null || !vehicles.available() || submission.saving || submission.generatingNotes) return;
+        List<VehicleStore.Vehicle> all = vehicles.list();
+        String[] choices = new String[all.size() + 1];
+        choices[0] = getString(R.string.vehicles_no_selection);
+        int checked = 0;
+        for (int i = 0; i < all.size(); i++) {
+            choices[i + 1] = all.get(i).label();
+            if (all.get(i).id.equals(selectedVehicleId)) checked = i + 1;
+        }
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.vehicles_choose)
+                .setSingleChoiceItems(choices, checked, (d, i) -> {
+                    selectedVehicleId = i == 0 ? "" : all.get(i - 1).id;
+                    d.dismiss(); updateVehicleSection();
+                }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void reloadAiAllowance() {
+        if (!ParkingNotesAi.availableInBuild(this)) return;
+        try {
+            ParkingNotesAi.refreshAllowance(getApplicationContext(), ParkRepository.get(this), () -> {
+                if (!isFinishing() && !isDestroyed()) updateAiButton();
+            });
+        } catch (IllegalStateException ignored) { }
+    }
+
+    private void updateAiButton() {
+        TextView button = findViewById(R.id.generateNotesButton);
+        boolean available = ParkingNotesAi.availableInBuild(this);
+        button.setVisibility(available ? View.VISIBLE : View.GONE);
+        button.setEnabled(available && !submission.saving && !submission.generatingNotes && !sources.isEmpty());
+        TextView allowance = findViewById(R.id.aiUsageText);
+        allowance.setVisibility(available ? View.VISIBLE : View.GONE);
+        if (available) {
+            int remaining = -1;
+            try { remaining = ParkingNotesAi.remainingCloudRequests(ParkRepository.get(this)); }
+            catch (IllegalStateException ignored) { }
+            allowance.setVisibility(remaining < 0 ? View.GONE : View.VISIBLE);
+            if (remaining >= 0) allowance.setText(getString(R.string.ai_cloud_usage_remaining, remaining));
+        }
+        button.setText(submission.generatingNotes ? R.string.ai_generating : R.string.ai_generate_notes);
+        updateVehicleSection();
+    }
+
+    private void showAiFeedback(int resource) {
+        TextView feedback = findViewById(R.id.aiFeedbackText);
+        feedback.setVisibility(resource == 0 ? View.GONE : View.VISIBLE);
+        if (resource != 0) feedback.setText(resource);
+    }
+
+    private void confirmAiNotes() {
+        if (submission.saving || submission.generatingNotes || sources.isEmpty()) return;
+        final ParkRepository repository;
+        try {
+            repository = ParkRepository.get(this);
+        } catch (IllegalStateException error) {
+            showAiFeedback(R.string.ai_unavailable);
+            return;
+        }
+        if (!repository.isAvailableForAi()) return;
+
+        if (ParkingNotesAi.skipConsentNotice(this, repository)) {
+            generateAiNotes(repository);
+            return;
+        }
+
+        View content = getLayoutInflater().inflate(R.layout.dialog_parking_ai_consent, null);
+        android.widget.CheckBox remember = content.findViewById(R.id.aiRememberConsent);
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setBackground(ContextCompat.getDrawable(this, R.drawable.bg_parking_ai_dialog))
+                .setView(content)
+                .create();
+        content.findViewById(R.id.aiConsentCancel).setOnClickListener(v -> dialog.dismiss());
+        content.findViewById(R.id.aiConsentGenerate).setOnClickListener(v -> {
+            dialog.dismiss();
+            if (!repository.isAvailableForAi()) return;
+            if (remember.isChecked()) ParkingNotesAi.rememberConsent(this, repository);
+            generateAiNotes(repository);
+        });
+        dialog.show();
+    }
+
+    private void generateAiNotes(ParkRepository repository) {
+        if (submission.saving || submission.generatingNotes || sources.isEmpty()
+                || !repository.isAvailableForAi()) return;
+        ArrayList<String> photos = new ArrayList<>(sources);
+        String previousNotes = ((EditText) findViewById(R.id.notesInput)).getText().toString();
+        Submission pending = submission;
+        pending.generatingNotes = true;
+        showAiFeedback(0);
+        updateAiButton();
+        final String vehicleId = selectedVehicleId;
+        VehicleStore.Vehicle vehicle = vehicles == null ? null : vehicles.find(vehicleId);
+        ParkingNotesAi.generate(getApplicationContext(), photos, repository, vehicle, suggestion -> {
+            pending.generatingNotes = false;
+            pending.aiResult.setValue(new AiResult(repository, photos, previousNotes, vehicleId, suggestion));
+        });
+    }
+
     // Disable editing while the parking session is being saved.
     private void busy(boolean value) {
         for (int id : new int[]{R.id.saveNotesButton, R.id.updateLocationButton, R.id.selectPhotoButton,
@@ -238,12 +444,20 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         Submission pending = submission;
         pending.result.setValue(null); pending.saving = true; busy(true);
         android.content.Context context = getApplicationContext();
+        final ParkRepository accountRepository;
+        try {
+            accountRepository = ParkRepository.get(context);
+        } catch (IllegalStateException error) {
+            pending.saving = false;
+            pending.result.setValue(false);
+            busy(false);
+            return;
+        }
         ParkRepository.IO.execute(() -> {
             ArrayList<String> copies = new ArrayList<>();
             try {
-                for (String source : selected) copies.add(PhotoStorage.importPhoto(context, Uri.parse(source)));
-                ParkRepository.get(context).change(dao -> {
-                    LegacyParkingImporter.migrate(dao, context.getSharedPreferences("ParkMarkParking", MODE_PRIVATE));
+                for (String source : selected) copies.add(PhotoStorage.importPhoto(context, Uri.parse(source), accountRepository.getAccountKey()));
+                accountRepository.change(dao -> {
                     dao.endCurrent();
                     parking.id = dao.insertLocation(parking);
                     for (String path : copies) {
@@ -254,7 +468,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                 }, error -> {
                     if (error != null) for (String path : copies) PhotoStorage.delete(context, path);
                     pending.saving = false; pending.result.setValue(error == null);
-                    if (error == null) resolveAddress(context, parking);
+                    if (error == null) resolveAddress(context, parking, accountRepository);
                 });
             } catch (Exception error) {
                 for (String path : copies) PhotoStorage.delete(context, path);
@@ -267,7 +481,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
 
     // Reverse geocoding is optional and never blocks the final save or replaces newer coordinates.
     @SuppressWarnings("deprecation")
-    private static void resolveAddress(android.content.Context context, ParkingLocation parking) {
+    private static void resolveAddress(android.content.Context context, ParkingLocation parking, ParkRepository accountRepository) {
         GEOCODING.execute(() -> {
             try {
                 List<Address> addresses = new Geocoder(context, Locale.getDefault())
@@ -275,7 +489,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                 if (addresses == null || addresses.isEmpty()) return;
                 String address = addresses.get(0).getAddressLine(0);
                 if (address == null) return;
-                ParkRepository.get(context).change(dao -> {
+                accountRepository.change(dao -> {
                     ParkingLocation saved = dao.location(parking.id);
                     if (saved != null && saved.latitude == parking.latitude && saved.longitude == parking.longitude) {
                         saved.address = address; dao.updateLocation(saved);
@@ -293,6 +507,8 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
     }
     // Keep draft coordinates, photos, and camera state through rotation.
     @Override protected void onSaveInstanceState(Bundle out) {
+        out.putBoolean("vehicleOfferSkipped", vehicleOfferSkipped);
+        out.putString("vehicleId", selectedVehicleId);
         out.putBoolean("locating", locating);
         out.putBoolean("coordinates", hasCoordinates); out.putDouble("lat", latitude); out.putDouble("lon", longitude);
         out.putStringArrayList("photos", sources);

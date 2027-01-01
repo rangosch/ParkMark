@@ -1,0 +1,13 @@
+{
+  // Existing Worker only: do not overwrite Cloudflare-managed runtime vars.
+  // A new Worker has no AI_MODE/TESTER_UIDS, so AI remains disabled.
+  "name": "parkmark-ai",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "keep_vars": true,
+  "observability": { "enabled": false },
+  "secrets": { "required": ["TESTER_UIDS"] },
+  "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "QuotaLedger" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["QuotaLedger"] }]
+}

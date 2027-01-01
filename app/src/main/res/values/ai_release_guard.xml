@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keep false until privacy, provider terms and abuse protection have been reviewed. -->
+    <bool name="parkmark_ai_production_allowed">false</bool>
+</resources>

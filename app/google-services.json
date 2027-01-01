@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "442683245933",
+    "project_id": "parkmark-7b978",
+    "storage_bucket": "parkmark-7b978.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:442683245933:android:f0b05d098d0efb3cfec664",
+        "android_client_info": {
+          "package_name": "com.example.parkmark"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBUgArR6P9RabieKPRK4f-bKtRUxsS1LpM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
