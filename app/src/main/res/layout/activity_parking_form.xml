@@ -107,6 +107,11 @@
                 <Button android:id="@+id/takePhotoButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/take_photo"/>
             </LinearLayout>
             <TextView android:id="@+id/photoCountText" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="#292929" android:text="@string/no_parking_photos_yet" />
+            <TextView android:id="@+id/aiPhotoHint"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" android:textColor="#595959"
+                android:textSize="12sp" android:gravity="center" android:visibility="gone"
+                android:text="@string/ai_photo_hint" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:visibility="gone">
                 <com.google.android.material.button.MaterialButton android:id="@+id/previousPhotoButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/previous" />
                 <com.google.android.material.button.MaterialButton android:id="@+id/nextPhotoButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/next" />
@@ -154,6 +159,15 @@
                 android:textColor="#A84F00"
                 app:backgroundTint="#FFF3E6"
                 app:cornerRadius="16dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/aiTestModeButton"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textAllCaps="false"
+                android:visibility="gone"
+                android:text="@string/ai_mock_switch" />
 
             <TextView
                 android:id="@+id/aiUsageText"

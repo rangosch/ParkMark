@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import com.example.parkmark.R;
 import com.example.parkmark.data.ParkRepository;
 
 import org.json.JSONArray;
@@ -16,7 +17,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +24,26 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 
 public final class ParkingNotesAi {
+    public static final int MAX_AI_PHOTOS = 3;
+    // Real provider testing is opt-in for this debug process only.
+    private static volatile boolean liveTesting;
+
+    public static boolean testingControlsAvailable(Context context) {
+        return availableInBuild(context) && (context.getApplicationInfo().flags
+                & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    }
+
+    public static boolean isMockTesting(Context context) {
+        return testingControlsAvailable(context) && !liveTesting;
+    }
+
+    public static void toggleTestingMode(Context context) {
+        if (testingControlsAvailable(context)) liveTesting = !liveTesting;
+    }
+
+    public static List<String> selectedPhotos(List<String> photos) {
+        return new ArrayList<>(photos.subList(0, Math.min(photos.size(), MAX_AI_PHOTOS)));
+    }
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     public enum Status {
         OK, NO_RELEVANT_PHOTOS, NO_DETAILS, DAILY_LIMIT, COOLDOWN, CLOUD_LIMIT, DISABLED, MOCK, UNAVAILABLE
@@ -79,7 +99,7 @@ public final class ParkingNotesAi {
     }
 
     public static void refreshAllowance(Context context, ParkRepository repository, Runnable completion) {
-        if (!availableInBuild(context) || !repository.isAvailableForAi()) return;
+        if (!availableInBuild(context) || isMockTesting(context) || !repository.isAvailableForAi()) return;
         IO.execute(() -> {
             try { updateAllowance(repository, ParkingAiCloud.request(context, repository, "/v1/allowance", null)); }
             catch (Exception error) {
@@ -112,7 +132,15 @@ public final class ParkingNotesAi {
 
     public static void generate(Context context, List<String> photos, ParkRepository repository,
                                 VehicleStore.Vehicle vehicle, Completion completion) {
-        List<String> selected = new ArrayList<>(photos);
+        List<String> selected = selectedPhotos(photos);
+        if (isMockTesting(context)) {
+            Result demo = repository.isAvailableForAi() && !selected.isEmpty()
+                    ? new Result(Status.OK, context.getString(R.string.ai_mock_example), 0, selected.size(), false)
+                    : unavailable(Status.UNAVAILABLE, selected.size());
+            new Handler(Looper.getMainLooper()).post(() -> completion.done(
+                    repository.isAvailableForAi() ? demo : unavailable(Status.UNAVAILABLE, selected.size())));
+            return;
+        }
         IO.execute(() -> {
             Result result = unavailable(Status.UNAVAILABLE, selected.size());
             try {
@@ -133,7 +161,7 @@ public final class ParkingNotesAi {
                                   ParkRepository repository, VehicleStore.Vehicle vehicle) throws Exception {
         int total = photos.size();
         if (!availableInBuild(context)) return unavailable(Status.DISABLED, total);
-        if (!repository.isAvailableForAi() || total < 1 || total > 5) {
+        if (!repository.isAvailableForAi() || total < 1 || total > MAX_AI_PHOTOS) {
             return unavailable(Status.UNAVAILABLE, total);
         }
 
@@ -156,9 +184,8 @@ public final class ParkingNotesAi {
             } finally { bitmap.recycle(); }
         }
 
-        Collections.sort(hashes);
         JSONObject vehicleContext = vehicle == null ? null : vehicle.aiContext();
-        String fingerprint = hash(("cloud-v1-parking-v5:" + hashes + (vehicleContext == null ? "" : ":vehicle:" + vehicleContext))
+        String fingerprint = hash(("cloud-v1-parking-v6-three-photos:" + hashes + (vehicleContext == null ? "" : ":vehicle:" + vehicleContext))
                 .getBytes(StandardCharsets.UTF_8));
         Result cached = ParkingAiUsage.cached(context, repository, fingerprint, total);
         if (cached != null) return cached;
@@ -181,7 +208,7 @@ public final class ParkingNotesAi {
     }
 
     static Result parse(String response, int total) throws Exception {
-        if (response == null || total < 1 || total > 5) {
+        if (response == null || total < 1 || total > MAX_AI_PHOTOS) {
             throw new IllegalArgumentException("No response or invalid photo count");
         }
         JSONObject parsed = new JSONObject(response);

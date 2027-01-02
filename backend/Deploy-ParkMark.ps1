@@ -62,11 +62,11 @@ try {
         try {
             $raw = & curl.exe --fail --silent --show-error --max-time 15 "$BackendUrl/health"
             if ($LASTEXITCODE -eq 0) { $health = $raw | ConvertFrom-Json }
-            if ($health.revision -eq "vehicle-context-v5") { break }
+            if ($health.revision -eq "three-photo-v6") { break }
         } catch { }
         Start-Sleep -Seconds 3
     }
-    if (!$health -or $health.revision -ne "vehicle-context-v5") { throw "Deployed, but could not verify the new revision at $BackendUrl/health. Check Wrangler output." }
+    if (!$health -or $health.revision -ne "three-photo-v6") { throw "Deployed, but could not verify the new revision at $BackendUrl/health. Check Wrangler output." }
     Write-Host "Verified Worker revision: $($health.revision). Requested mode: $Mode. No Android rebuild needed."
 } finally {
     Pop-Location

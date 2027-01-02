@@ -147,6 +147,13 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         findViewById(R.id.saveNotesButton).setOnClickListener(v -> save());
         findViewById(R.id.generateNotesButton).setVisibility(View.VISIBLE);
         findViewById(R.id.generateNotesButton).setOnClickListener(v -> confirmAiNotes());
+        findViewById(R.id.aiTestModeButton).setOnClickListener(v -> {
+            if (submission.saving || submission.generatingNotes) return;
+            ParkingNotesAi.toggleTestingMode(this);
+            showAiFeedback(0);
+            updateAiButton();
+            reloadAiAllowance();
+        });
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { cancel(); }
         });
@@ -173,7 +180,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
             submission.aiResult.setValue(null);
             if (isFinishing() || submission.saving || !result.repository.isAvailableForAi()) return;
             if (!selectedVehicleId.equals(result.vehicleId)) { message(getString(R.string.vehicles_profile_changed)); return; }
-            if (!sources.equals(result.photos)) {
+            if (!ParkingNotesAi.selectedPhotos(sources).equals(result.photos)) {
                 message(getString(R.string.ai_photos_changed));
                 return;
             }
@@ -202,7 +209,8 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                     ? getString(R.string.ai_no_landmarks_note)
                     : result.suggestion.notes);
             notes.setSelection(notes.getText().length());
-            showAiFeedback(0);
+            showAiFeedback(ParkingNotesAi.isMockTesting(this) ? R.string.ai_mock_feedback
+                    : result.suggestion.cached ? R.string.ai_cached : 0);
         });
         busy(submission.saving);
         if (saved == null || (saved.getBoolean("locating") && !submission.saving)) {
@@ -351,7 +359,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
     }
 
     private void reloadAiAllowance() {
-        if (!ParkingNotesAi.availableInBuild(this)) return;
+        if (!ParkingNotesAi.availableInBuild(this) || ParkingNotesAi.isMockTesting(this)) return;
         try {
             ParkingNotesAi.refreshAllowance(getApplicationContext(), ParkRepository.get(this), () -> {
                 if (!isFinishing() && !isDestroyed()) updateAiButton();
@@ -364,9 +372,20 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         boolean available = ParkingNotesAi.availableInBuild(this);
         button.setVisibility(available ? View.VISIBLE : View.GONE);
         button.setEnabled(available && !submission.saving && !submission.generatingNotes && !sources.isEmpty());
+        boolean mock = available && ParkingNotesAi.isMockTesting(this);
+        TextView photoHint = findViewById(R.id.aiPhotoHint);
+        photoHint.setVisibility(available ? View.VISIBLE : View.GONE);
+        photoHint.setText(sources.size() > ParkingNotesAi.MAX_AI_PHOTOS
+                ? R.string.ai_photo_extra_hint : R.string.ai_photo_hint);
+        TextView testMode = findViewById(R.id.aiTestModeButton);
+        testMode.setVisibility(ParkingNotesAi.testingControlsAvailable(this) ? View.VISIBLE : View.GONE);
+        testMode.setEnabled(!submission.saving && !submission.generatingNotes);
+        testMode.setText(mock ? R.string.ai_mock_switch : R.string.ai_live_switch);
         TextView allowance = findViewById(R.id.aiUsageText);
         allowance.setVisibility(available ? View.VISIBLE : View.GONE);
-        if (available) {
+        if (mock) {
+            allowance.setText(R.string.ai_mock_allowance);
+        } else if (available) {
             int remaining = -1;
             try { remaining = ParkingNotesAi.remainingCloudRequests(ParkRepository.get(this)); }
             catch (IllegalStateException ignored) { }
@@ -394,7 +413,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         }
         if (!repository.isAvailableForAi()) return;
 
-        if (ParkingNotesAi.skipConsentNotice(this, repository)) {
+        if (ParkingNotesAi.isMockTesting(this) || ParkingNotesAi.skipConsentNotice(this, repository)) {
             generateAiNotes(repository);
             return;
         }
@@ -418,7 +437,7 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
     private void generateAiNotes(ParkRepository repository) {
         if (submission.saving || submission.generatingNotes || sources.isEmpty()
                 || !repository.isAvailableForAi()) return;
-        ArrayList<String> photos = new ArrayList<>(sources);
+        ArrayList<String> photos = new ArrayList<>(ParkingNotesAi.selectedPhotos(sources));
         String previousNotes = ((EditText) findViewById(R.id.notesInput)).getText().toString();
         Submission pending = submission;
         pending.generatingNotes = true;

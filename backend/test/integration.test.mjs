@@ -68,7 +68,8 @@ test("provider 429 refunds sender credit and stops new requests globally",async(
 test("schema and photo validation",()=>{
   assert.deepEqual(normalize({relevantPhotos:[1],notes:" Near  B2 "},1),{relevantPhotos:[1],notes:"Near B2"});
   assert.throws(()=>normalize({relevantPhotos:[1,1],notes:""},1));
-  assert.throws(()=>validatePhotos({photos:Array(6).fill("/9j/2Q==")}));
+  assert.equal(validatePhotos({photos:Array(3).fill("/9j/2Q==")}).length,3);
+  for(const n of [4,5,6])assert.throws(()=>validatePhotos({photos:Array(n).fill("/9j/2Q==")}));
 });
 
 test("provider failure refunds account credit, but cooldown and global budget still count",async()=>{
@@ -103,4 +104,13 @@ test("optional vehicle profile rejects private or extra fields before reservatio
   assert.equal((await h.request("a","GET")).remaining,3);
   assert.equal((await h.request("a","POST",{photos:["/9j/2Q=="],vehicle})).code,200);
   assert.equal((await h.request("a","GET")).remaining,2);
+});
+
+test("four or five photos are rejected before reserving quota or contacting Gemini",async()=>{
+  const h=harness("gemini",20,20,async()=>({result:{relevantPhotos:[1],notes:"Example"}}));
+  for(const n of [4,5])assert.equal((await h.request("a","POST",{photos:Array(n).fill("/9j/2Q==")})).code,400);
+  assert.equal((await h.request("a","GET")).remaining,3);
+  assert.equal(h.calls(),0);
+  assert.equal((await h.request("a","POST",{photos:Array(3).fill("/9j/2Q==")})).code,200);
+  assert.equal(h.calls(),1);
 });

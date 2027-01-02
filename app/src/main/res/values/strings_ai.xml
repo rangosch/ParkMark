@@ -20,4 +20,11 @@
     <string name="ai_cached">Reused a previous result. No new AI request.</string>
     <string name="ai_cloud_limit">AI service limit reached. Try again later or save manually.</string>
     <string name="ai_no_landmarks_note">No distinctive parking landmarks identified.</string>
+    <string name="ai_photo_hint">AI analyzes up to the first 3 photos.</string>
+    <string name="ai_photo_extra_hint">AI: photos 1–3. Photos 4–5 are saved only.</string>
+    <string name="ai_mock_switch">Test mode: mock • Switch to Gemini</string>
+    <string name="ai_live_switch">Test mode: Gemini • Switch to mock</string>
+    <string name="ai_mock_allowance">Mock testing • No Gemini requests or tokens used</string>
+    <string name="ai_mock_example">DEMO ONLY: Example parking note near a blue pillar on Level 3. Photos were not analyzed.</string>
+    <string name="ai_mock_feedback">Test note generated without contacting Gemini.</string>
 </resources>

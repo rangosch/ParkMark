@@ -109,3 +109,23 @@ uses the existing Durable Object migration and binding. Configure runtime secret
 and mode only in Cloudflare; never commit credentials. Confirm the existing
 Worker name, variables and secrets before connecting. Successful deployment
 must be verified at /health and with an authenticated test account.
+
+## Three-photo analysis and Android debug testing
+
+The parking record can still hold five photos. Android sends only the first
+three in display order; photos four and five remain local to the record.
+Removing an earlier photo promotes the next photo into the AI selection.
+The Worker rejects four or more input images before any quota reservation.
+
+The Android debug app defaults to client-side mock testing (an explicitly
+labeled fixed example, not image recognition). It does not upload images,
+request allowance, or call Gemini. Tap the debug-only mode button to opt in
+to live Gemini testing for this app process. Live testing still requires
+authorization, consent, synthetic images and the backend quota. Restart the
+process or switch back to mock to stop live requests. Existing server-side
+mock mode and its quota behavior are unchanged.
+
+The provider logs numerical token counts only when returned by Gemini; these
+are diagnostics, not a dollar spending cap. Public AI and billing remain
+disabled until separately reviewed and configured. Never log photos, notes,
+vehicle details, or user identifiers in these metrics.

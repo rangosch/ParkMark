@@ -2,7 +2,8 @@ import {authenticate} from "./auth.mjs";
 import {PROMPT} from "./prompt.mjs";
 import {limits} from "./quota.mjs";
 export {QuotaLedger} from "./ledger.mjs";
-const MAX_BODY=3800000;
+const MAX_BODY=2200000;
+const MAX_AI_PHOTOS=3;
 const MAX_IMAGE=700000; // base64 characters, ~525 KB JPEG
 const reply=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 async function limitedJson(req) {
@@ -20,7 +21,7 @@ async function limitedJson(req) {
   return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(all));
 }
 export function validatePhotos(body) {
-  if (!body||Object.keys(body).some(key=>!["photos","vehicle"].includes(key))||!Array.isArray(body.photos)||body.photos.length<1||body.photos.length>5) throw Error("photos");
+  if (!body||Object.keys(body).some(key=>!["photos","vehicle"].includes(key))||!Array.isArray(body.photos)||body.photos.length<1||body.photos.length>MAX_AI_PHOTOS) throw Error("photos");
   for(const image of body.photos) {
     if(typeof image!=="string"||image.length>MAX_IMAGE||image.length%4!==0||!image.startsWith("/9j/")||!/^[A-Za-z0-9+/]+={0,2}$/.test(image)) throw Error("jpeg");
     const bytes=atob(image); if(!bytes.endsWith("\xff\xd9")) throw Error("jpeg end");
@@ -94,6 +95,12 @@ async function gemini(env,photos,vehicle) {
     throw Error("provider");
   }
   const data=await response.json();
+  const usage=data.usageMetadata;
+  if(usage && Number.isSafeInteger(usage.promptTokenCount)) {
+    const count=x=>Number.isSafeInteger(x)&&x>=0?x:0;
+    console.info("PARKMARK_AI_USAGE",JSON.stringify({input:count(usage.promptTokenCount),
+      output:count(usage.candidatesTokenCount),thinking:count(usage.thoughtsTokenCount)}));
+  }
   const candidate=data.candidates?.[0];
   if(!candidate||candidate.finishReason!=="STOP"){console.warn("PARKMARK_PROVIDER","incomplete",["MAX_TOKENS","SAFETY","RECITATION","OTHER"].includes(candidate?.finishReason)?candidate.finishReason:"UNKNOWN");throw Error("incomplete");}
   const content=candidate.content?.parts?.filter(p=>!p.thought&&typeof p.text==="string").map(p=>p.text).join("");
@@ -110,7 +117,7 @@ export function createHandler({auth=authenticate,generate=gemini}={}) {
   return async (req,env)=>{
     try {
       const path=new URL(req.url).pathname;
-      if(path==="/health"&&req.method==="GET")return reply({status:"OK",mode:env.AI_MODE==="disabled"?"disabled":"configured",revision:"vehicle-context-v5"});
+      if(path==="/health"&&req.method==="GET")return reply({status:"OK",mode:env.AI_MODE==="disabled"?"disabled":"configured",revision:"three-photo-v6"});
       if(!((path==="/v1/allowance"&&req.method==="GET")||(path==="/v1/notes"&&req.method==="POST")))return reply({status:"NOT_FOUND"},404);
       if(!enabled(env))return reply({status:"DISABLED"},503);
       let uid;
