@@ -64,6 +64,13 @@ To disable generation centrally:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\backend\Deploy-ParkMark.ps1 -Mode disabled
 ```
 
+## Admin accounts
+
+The optional `ADMIN_UIDS` secret (comma-separated Firebase UIDs) exempts those
+accounts from the per-account, cooldown, global and paid monthly quotas. Paid
+requests from an admin are billed without an app-side cap, so set a spend cap
+in AI Studio. Never commit the UIDs.
+
 ## Testing
 
 ```sh

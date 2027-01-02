@@ -151,3 +151,14 @@ test("paid monthly attempt limit does not refund spending attempts or call free 
   assert.equal((await h.request("a","GET")).remaining,3);
   assert.equal(h.calls(),1);
 });
+test("admin skips free and paid quotas without using other users' capacity",async()=>{
+  const h=harness("gemini",1,1,async()=>({result:{relevantPhotos:[],notes:""}}));
+  Object.assign(h.env,{ADMIN_UIDS:"boss",PAID_TESTING_ENABLED:"confirmed",PAID_TESTER_UIDS:"a",
+    GEMINI_PAID_API_KEY:"paid",GEMINI_PAID_MODEL:"gemini-paid"});
+  for(const paid of [false,true]){
+    for(let i=0;i<35;i++)assert.equal((await h.request("boss","POST",undefined,paid)).status,"OK");
+    assert.equal((await h.request("boss","GET",undefined,paid)).remaining,-1);
+    assert.equal((await h.request("a","POST",undefined,paid)).status,"OK");
+  }
+  assert.equal((await h.request("x")).code,403);
+});

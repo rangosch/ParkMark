@@ -133,10 +133,15 @@ export function createHandler({auth=authenticate,generate=gemini}={}) {
       if(!enabled(env,paid))return reply({status:"DISABLED"},503);
       let uid;
       try{uid=await auth(req,env);}catch{return reply({status:"UNAUTHORIZED"},401);}
-      if(!(paid?env.PAID_TESTER_UIDS:env.TESTER_UIDS).split(",").map(x=>x.trim()).includes(uid))return reply({status:"DISABLED"},403);
+      const listed=value=>(value??"").split(",").map(x=>x.trim()).includes(uid);
+      // Admin accounts (ADMIN_UIDS secret) skip the app quotas in both tiers. Gemini's own limits and billing still apply.
+      const admin=listed(env.ADMIN_UIDS);
+      if(!admin&&!listed(paid?env.PAID_TESTER_UIDS:env.TESTER_UIDS))return reply({status:"DISABLED"},403);
       const hashed=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(uid))),n=>n.toString(16).padStart(2,"0")).join("");
       const stub=env.QUOTA.get(env.QUOTA.idFromName(paid?"paid-test-ledger-v1":"project-ledger-v1"));
       const ledger=async (action,reservationAt)=>{
+        // remaining:-1 hides the app's counter. Admin requests never use or pause other users' quota.
+        if(admin)return {status:"OK",remaining:-1};
         const r=await stub.fetch("https://ledger.internal/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({uid:hashed,reservationAt,paid})});
         if(!r.ok)throw Error("ledger");
         return r.json();
