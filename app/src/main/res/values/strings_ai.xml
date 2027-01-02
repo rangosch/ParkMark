@@ -27,4 +27,13 @@
     <string name="ai_mock_allowance">Mock testing • No Gemini requests or tokens used</string>
     <string name="ai_mock_example">DEMO ONLY: Example parking note near a blue pillar on Level 3. Photos were not analyzed.</string>
     <string name="ai_mock_feedback">Test note generated without contacting Gemini.</string>
+    <string name="ai_test_mode">AI testing mode</string>
+    <string name="ai_mode_mock">Mock (no tokens)</string>
+    <string name="ai_mode_free">Gemini Free</string>
+    <string name="ai_mode_paid">Gemini Paid</string>
+    <string name="ai_test_mode_selected">Test mode: %1$s · Change</string>
+    <string name="ai_paid_title">Gemini paid testing</string>
+    <string name="ai_paid_confirm">For authorized adult testers only. Your selected photos and vehicle details will be sent to the paid Gemini API for processing. Use only photos you are authorized to share and avoid unnecessary personal details. Google does not use paid API prompts or responses to improve its products; limited safety or legal retention may apply. Requests can incur charges.</string>
+    <string name="ai_paid_remember">Remember for this test session</string>
+    <string name="ai_paid_disabled">Paid testing is not configured or authorized. Select Gemini Free or Mock.</string>
 </resources>

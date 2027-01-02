@@ -6,6 +6,7 @@ import {fileURLToPath} from "node:url";
 const authURL="https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const appURL="https://firebaseappcheck.googleapis.com/v1/jwks";
 const providerURL="https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent";
+const paidURL="https://generativelanguage.googleapis.com/v1beta/models/gemini-paid-test:generateContent";
 const env={AI_MODE:"gemini",TESTER_UIDS:"tester-a,tester-b",FIREBASE_PROJECT_ID:"test-project",
   FIREBASE_PROJECT_NUMBER:"123",FIREBASE_APP_ID:"1:123:android:abc",
   GLOBAL_DAILY_LIMIT:"20",GLOBAL_MINUTE_LIMIT:"2",GEMINI_API_KEY:"fake-test-key",
@@ -33,7 +34,7 @@ async function fixture(t,opts={}) {
     modules:["worker","auth","ledger","quota","prompt"].map(name=>({
       type:"ESModule",path:fileURLToPath(new URL("../src/"+name+".mjs",import.meta.url))
     })),
-    compatibilityDate:"2026-12-01",bindings:env,
+    compatibilityDate:"2026-12-01",bindings:{...env,...(opts.paid?{PAID_TESTING_ENABLED:"confirmed",PAID_TESTER_UIDS:"tester-a",GEMINI_PAID_MODEL:"gemini-paid-test",GEMINI_PAID_API_KEY:"fake-paid-key"}:{})},
     durableObjects:{QUOTA:{className:"QuotaLedger",useSQLite:true}},
     outboundService:async req=>{
       hits.push(req.url);
@@ -42,8 +43,8 @@ async function fixture(t,opts={}) {
         return Response.json({keys:[a.jwk]},{headers:{"cache-control":"max-age=300"}});
       }
       if(req.url===appURL)return Response.json({keys:[b.jwk]},{headers:{"cache-control":"max-age=300"}});
-      if(req.url===providerURL){
-        assert.equal(req.headers.get("x-goog-api-key"),"fake-test-key");
+      if(req.url===providerURL||req.url===paidURL){
+        assert.equal(req.headers.get("x-goog-api-key"),req.url===paidURL?"fake-paid-key":"fake-test-key");
         const body=await req.json();
         assert.equal(body.contents[0].role,"user");
         assert.equal(body.contents[0].parts[2].inlineData.mimeType,"image/jpeg");
@@ -125,4 +126,16 @@ test("actual Workers runtime: selected vehicle is contextualized in same provide
   const out=await request("/v1/notes","POST");
   assert.equal(out.code,200); assert.equal(out.remaining,2);
   assert.equal(hits.filter(x=>x===providerURL).length,1);
+});
+
+test("actual Workers runtime: paid route uses separate secret, model and quota",async t=>{
+  const {request,hits}=await fixture(t,{paid:true});
+  assert.equal((await request("/v1/paid/notes","POST",{sub:"tester-b"})).code,403);
+  const paid=await request("/v1/paid/notes","POST");
+  assert.equal(paid.code,200); assert.equal(paid.remaining,2);
+  assert.equal((await request("/v1/allowance")).remaining,3);
+  const free=await request("/v1/notes","POST");
+  assert.equal(free.code,200);
+  assert.equal(hits.filter(x=>x===providerURL).length,1);
+  assert.equal(hits.filter(x=>x===paidURL).length,1);
 });

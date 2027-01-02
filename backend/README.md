@@ -117,15 +117,40 @@ three in display order; photos four and five remain local to the record.
 Removing an earlier photo promotes the next photo into the AI selection.
 The Worker rejects four or more input images before any quota reservation.
 
-The Android debug app defaults to client-side mock testing (an explicitly
-labeled fixed example, not image recognition). It does not upload images,
-request allowance, or call Gemini. Tap the debug-only mode button to opt in
-to live Gemini testing for this app process. Live testing still requires
-authorization, consent, synthetic images and the backend quota. Restart the
-process or switch back to mock to stop live requests. Existing server-side
+The Android debug app defaults to Gemini Free testing. Tap the debug-only mode selector to switch
+between Mock (a fixed example; no network calls), Gemini Free (synthetic images
+only), and Gemini Paid (separately approved adult testers). Restarting the
+process returns to Gemini Free. Both real modes require authorization and consent. Existing server-side
 mock mode and its quota behavior are unchanged.
 
 The provider logs numerical token counts only when returned by Gemini; these
 are diagnostics, not a dollar spending cap. Public AI and billing remain
 disabled until separately reviewed and configured. Never log photos, notes,
 vehicle details, or user identifiers in these metrics.
+
+## Independent paid testing (disabled by default)
+
+Use **different Google Cloud projects** for Gemini Free and Gemini Paid. Two
+keys in the same billing-enabled project do not create separate free and paid
+tiers. Keep the existing free project without billing and its key in
+`GEMINI_API_KEY`. To prepare a separate paid test project, configure prepaid
+billing and a small spend cap in AI Studio before enabling paid testing.
+Do not enable automatic reload. Never use the future production project's
+key for developer testing.
+
+Set these only in the existing Worker dashboard after reviewing billing:
+- `GEMINI_PAID_API_KEY`: secret from the separate billing-enabled test project.
+- `GEMINI_PAID_MODEL`: e.g. `gemini-3.5-flash-lite`.
+- `PAID_TESTER_UIDS`: secret containing only authorized adult tester Firebase UIDs.
+- `PAID_TESTING_ENABLED`: `confirmed` (only after the prior steps).
+
+The paid endpoints are `/v1/paid/allowance` and `/v1/paid/notes`. They require
+Firebase Auth and App Check, use a separate quota ledger, never fall back to
+the free endpoint/key, and allow at most 30 paid attempts per UTC calendar
+month in total (including failed attempts), in addition to existing daily and
+minute quotas. This request-count limit is not a guaranteed dollar spend cap.
+Paid mode is unavailable if the same key is provided for both tiers.
+Remove PAID_TESTING_ENABLED to turn off paid testing; AI_MODE=disabled stops
+both live modes. There is no automatic switch from free to paid.
+The release build remains disabled; paid test consent is separate from free
+test consent and limited to the selected debug process/account.

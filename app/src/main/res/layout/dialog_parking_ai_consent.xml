@@ -27,6 +27,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:gravity="center"
+            android:id="@+id/aiConsentTitle"
             android:text="@string/ai_confirm_title"
             android:textColor="#202020"
             android:textSize="23sp"
@@ -38,6 +39,7 @@
             android:layout_marginTop="12dp"
             android:gravity="center"
             android:lineSpacingExtra="3dp"
+            android:id="@+id/aiConsentBody"
             android:text="@string/ai_confirm"
             android:textColor="#555555"
             android:textSize="15sp" />

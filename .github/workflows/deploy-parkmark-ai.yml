@@ -43,7 +43,7 @@ jobs:
         run: |
           for attempt in {1..20}; do
             if curl --fail --silent --show-error --connect-timeout 10 --max-time 15 -H 'Cache-Control: no-cache' 'https://parkmark-ai.parkmark.workers.dev/health' -o /tmp/parkmark-health.json &&
-              node --input-type=module -e "import {readFileSync} from 'node:fs'; const r=JSON.parse(readFileSync('/tmp/parkmark-health.json','utf8')); console.log(r); if(r.status!=='OK'||r.revision!=='three-photo-v6') process.exit(1)"; then
+              node --input-type=module -e "import {readFileSync} from 'node:fs'; const r=JSON.parse(readFileSync('/tmp/parkmark-health.json','utf8')); console.log(r); if(r.status!=='OK'||r.revision!=='isolated-gemini-test-tiers-v7') process.exit(1)"; then
               exit 0
             fi
             echo "Waiting for deployed revision (attempt ${attempt}/20)"

@@ -149,10 +149,17 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         findViewById(R.id.generateNotesButton).setOnClickListener(v -> confirmAiNotes());
         findViewById(R.id.aiTestModeButton).setOnClickListener(v -> {
             if (submission.saving || submission.generatingNotes) return;
-            ParkingNotesAi.toggleTestingMode(this);
-            showAiFeedback(0);
-            updateAiButton();
-            reloadAiAllowance();
+            String[] modes = {getString(R.string.ai_mode_mock), getString(R.string.ai_mode_free),
+                    getString(R.string.ai_mode_paid)};
+            new MaterialAlertDialogBuilder(this).setTitle(R.string.ai_test_mode)
+                    .setSingleChoiceItems(modes, ParkingNotesAi.testingMode(this).ordinal(), (dialog, which) -> {
+                        if (submission.saving || submission.generatingNotes) return;
+                        ParkingNotesAi.setTestingMode(this, ParkingNotesAi.TestMode.values()[which]);
+                        dialog.dismiss();
+                        showAiFeedback(0);
+                        updateAiButton();
+                        reloadAiAllowance();
+                    }).setNegativeButton(android.R.string.cancel, null).show();
         });
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { cancel(); }
@@ -193,7 +200,8 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
                     case DAILY_LIMIT: feedback = R.string.ai_daily_limit; break;
                     case COOLDOWN: feedback = R.string.ai_cooldown; break;
                     case CLOUD_LIMIT: feedback = R.string.ai_cloud_limit; break;
-                    case DISABLED: feedback = R.string.ai_cloud_disabled; break;
+                    case DISABLED: feedback = ParkingNotesAi.isPaidTesting(this)
+                            ? R.string.ai_paid_disabled : R.string.ai_cloud_disabled; break;
                     case MOCK: feedback = R.string.ai_cloud_mock; break;
                     default: feedback = R.string.ai_unavailable;
                 }
@@ -380,7 +388,8 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         TextView testMode = findViewById(R.id.aiTestModeButton);
         testMode.setVisibility(ParkingNotesAi.testingControlsAvailable(this) ? View.VISIBLE : View.GONE);
         testMode.setEnabled(!submission.saving && !submission.generatingNotes);
-        testMode.setText(mock ? R.string.ai_mock_switch : R.string.ai_live_switch);
+        testMode.setText(getString(R.string.ai_test_mode_selected, getString(mock ? R.string.ai_mode_mock
+                : ParkingNotesAi.isPaidTesting(this) ? R.string.ai_mode_paid : R.string.ai_mode_free)));
         TextView allowance = findViewById(R.id.aiUsageText);
         allowance.setVisibility(available ? View.VISIBLE : View.GONE);
         if (mock) {
@@ -419,7 +428,13 @@ public class ParkingRegistrationActivity extends AppCompatActivity {
         }
 
         View content = getLayoutInflater().inflate(R.layout.dialog_parking_ai_consent, null);
+        boolean paid = ParkingNotesAi.isPaidTesting(this);
         android.widget.CheckBox remember = content.findViewById(R.id.aiRememberConsent);
+        if (paid) {
+            ((TextView) content.findViewById(R.id.aiConsentTitle)).setText(R.string.ai_paid_title);
+            ((TextView) content.findViewById(R.id.aiConsentBody)).setText(R.string.ai_paid_confirm);
+            remember.setText(R.string.ai_paid_remember);
+        }
         androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setBackground(ContextCompat.getDrawable(this, R.drawable.bg_parking_ai_dialog))
                 .setView(content)

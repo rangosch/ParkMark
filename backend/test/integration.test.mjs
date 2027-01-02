@@ -9,6 +9,7 @@ const load = s=>import("data:text/javascript;base64,"+Buffer.from(s).toString("b
 const {QuotaLedger} = await load((await src("ledger.mjs")).replace('import {DurableObject} from "cloudflare:workers";','class DurableObject {}').replace('"./quota.mjs"',JSON.stringify(url("quota.mjs"))));
 const {createHandler,validatePhotos,validateVehicle,normalize,providerDiagnostic} = await load((await src("worker.mjs")).replace('export {QuotaLedger} from "./ledger.mjs";','').replace('"./auth.mjs"',JSON.stringify(url("auth.mjs"))).replace('"./prompt.mjs"',JSON.stringify(url("prompt.mjs"))).replace('"./quota.mjs"',JSON.stringify(url("quota.mjs"))));
 function harness(mode="mock",daily=20,minute=20,provider=async()=>({rateLimited:true})) {
+  const makeStorage=()=>{
   const db=new DatabaseSync(":memory:"); let alarm=null;
   const storage={sql:{exec(query,...args) {
     if(!args.length&&query.includes(";")){db.exec(query);return {};}
@@ -17,16 +18,21 @@ function harness(mode="mock",daily=20,minute=20,provider=async()=>({rateLimited:
     stmt.run(...args);return {};
   }},transactionSync(fn){db.exec("BEGIN");try{const r=fn();db.exec("COMMIT");return r;}catch(e){db.exec("ROLLBACK");throw e;}},
   async getAlarm(){return alarm;},async setAlarm(x){alarm=x;}};
+  return {db,storage};
+  };
+  const {db,storage}=makeStorage(), paidStorage=makeStorage();
   const env={AI_MODE:mode,TESTER_UIDS:"a,b",GLOBAL_DAILY_LIMIT:String(daily),GLOBAL_MINUTE_LIMIT:String(minute),GEMINI_API_KEY:"test",GEMINI_MODEL:"gemini-test",NONPERSONAL_TESTS_ONLY:"confirmed"};
   const ledger=new QuotaLedger({storage},env);
-  env.QUOTA={idFromName:()=>0,get:()=>({fetch:(url,opts)=>ledger.fetch(new Request(url,opts))})};
+  const paidLedger=new QuotaLedger({storage:paidStorage.storage},env);
+  env.QUOTA={idFromName:name=>name,get:name=>({fetch:(url,opts)=>
+    (name==="paid-test-ledger-v1"?paidLedger:ledger).fetch(new Request(url,opts))})};
   let calls=0;
-  const handler=createHandler({auth:async req=>{const uid=req.headers.get("test-user");if(!uid)throw Error();return uid;},generate:async()=>{calls++;return provider();}});
-  const request=async(uid,method="POST",body={photos:["/9j/2Q=="]})=>{
-    const response=await handler(new Request("https://worker.test/v1/"+(method==="GET"?"allowance":"notes"),{method,headers:{"test-user":uid,"content-type":"application/json"},...(method==="POST"?{body:JSON.stringify(body)}:{})}),env);
+  const handler=createHandler({auth:async req=>{const uid=req.headers.get("test-user");if(!uid)throw Error();return uid;},generate:async(...args)=>{calls++;return provider(...args);}});
+  const request=async(uid,method="POST",body={photos:["/9j/2Q=="]},paid=false)=>{
+    const response=await handler(new Request("https://worker.test/v1/"+(paid?"paid/":"")+(method==="GET"?"allowance":"notes"),{method,headers:{"test-user":uid,"content-type":"application/json"},...(method==="POST"?{body:JSON.stringify(body)}:{})}),env);
     return {code:response.status,...await response.json()};
   };
-  return {db,env,request,ledger,calls:()=>calls};
+  return {db,paidDb:paidStorage.db,env,request,ledger,calls:()=>calls};
 }
 test("same UID across concurrent clients: only one reservation per minute",async()=>{
   const h=harness();
@@ -112,5 +118,36 @@ test("four or five photos are rejected before reserving quota or contacting Gemi
   assert.equal((await h.request("a","GET")).remaining,3);
   assert.equal(h.calls(),0);
   assert.equal((await h.request("a","POST",{photos:Array(3).fill("/9j/2Q==")})).code,200);
+  assert.equal(h.calls(),1);
+});
+
+test("paid test route is opt-in, authorized separately and does not consume free quota",async()=>{
+  const tiers=[];
+  const h=harness("gemini",20,20,async(_env,_photos,_vehicle,paid)=>{
+    tiers.push(paid);return {result:{relevantPhotos:[1],notes:"Example"}};
+  });
+  assert.equal((await h.request("a","POST",undefined,true)).code,503);
+  Object.assign(h.env,{PAID_TESTING_ENABLED:"confirmed",PAID_TESTER_UIDS:"a",GEMINI_PAID_MODEL:"gemini-test",GEMINI_PAID_API_KEY:"test"});
+  assert.equal((await h.request("a","POST",undefined,true)).code,503);
+  h.env.GEMINI_PAID_API_KEY="separate-paid-key";
+  assert.equal((await h.request("b","POST",undefined,true)).code,403);
+  assert.equal((await h.request("a","POST",{photos:Array(4).fill("/9j/2Q==")},true)).code,400);
+  assert.equal(h.calls(),0);
+  assert.equal((await h.request("a","POST",undefined,true)).code,200);
+  assert.equal((await h.request("a","GET")).remaining,3);
+  assert.equal((await h.request("a","GET",undefined,true)).remaining,2);
+  assert.equal((await h.request("a")).code,200);
+  assert.deepEqual(tiers,[true,false]);
+  assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM attempts").get().n,1);
+  assert.equal(h.paidDb.prepare("SELECT COUNT(*) AS n FROM attempts").get().n,1);
+});
+test("paid monthly attempt limit does not refund spending attempts or call free provider",async()=>{
+  const h=harness("gemini",20,20,async()=>{throw Error("provider");});
+  Object.assign(h.env,{PAID_TESTING_ENABLED:"confirmed",PAID_TESTER_UIDS:"a",GEMINI_PAID_MODEL:"gemini-test",GEMINI_PAID_API_KEY:"separate-paid-key"});
+  h.paidDb.prepare("INSERT INTO paid_months(month,n) VALUES (?,29)").run(new Date().toISOString().slice(0,7));
+  assert.equal((await h.request("a","POST",undefined,true)).code,502);
+  assert.equal((await h.request("a","GET",undefined,true)).remaining,0);
+  assert.equal((await h.request("a","POST",undefined,true)).status,"CLOUD_LIMIT");
+  assert.equal((await h.request("a","GET")).remaining,3);
   assert.equal(h.calls(),1);
 });

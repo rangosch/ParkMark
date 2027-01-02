@@ -25,20 +25,38 @@ import java.util.concurrent.ExecutorService;
 
 public final class ParkingNotesAi {
     public static final int MAX_AI_PHOTOS = 3;
-    // Real provider testing is opt-in for this debug process only.
-    private static volatile boolean liveTesting;
+    public enum TestMode { MOCK, FREE, PAID }
+    // Reset to the free test route when the debug process restarts.
+    private static volatile TestMode testMode = TestMode.FREE;
+    private static volatile String paidConsentAccount;
 
     public static boolean testingControlsAvailable(Context context) {
         return availableInBuild(context) && (context.getApplicationInfo().flags
                 & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
     }
 
-    public static boolean isMockTesting(Context context) {
-        return testingControlsAvailable(context) && !liveTesting;
+    public static TestMode testingMode(Context context) {
+        return testingControlsAvailable(context) ? testMode : TestMode.FREE;
     }
 
-    public static void toggleTestingMode(Context context) {
-        if (testingControlsAvailable(context)) liveTesting = !liveTesting;
+    public static boolean isMockTesting(Context context) {
+        return testingControlsAvailable(context) && testMode == TestMode.MOCK;
+    }
+
+    public static boolean isPaidTesting(Context context) {
+        return testingControlsAvailable(context) && testMode == TestMode.PAID;
+    }
+
+    public static void setTestingMode(Context context, TestMode mode) {
+        if (testingControlsAvailable(context) && mode != null) {
+            testMode = mode;
+            allowance = null;
+            if (mode != TestMode.PAID) paidConsentAccount = null;
+        }
+    }
+
+    private static String endpoint(TestMode mode, String action) {
+        return (mode == TestMode.PAID ? "/v1/paid/" : "/v1/") + action;
     }
 
     public static List<String> selectedPhotos(List<String> photos) {
@@ -79,7 +97,10 @@ public final class ParkingNotesAi {
     private static final class Allowance {
         final String key;
         final int remaining;
-        Allowance(String key, int remaining) { this.key = key; this.remaining = remaining; }
+        final TestMode mode;
+        Allowance(String key, int remaining, TestMode mode) {
+            this.key = key; this.remaining = remaining; this.mode = mode;
+        }
     }
 
     public static boolean availableInBuild(Context context) {
@@ -88,36 +109,42 @@ public final class ParkingNotesAi {
 
     public static int remainingCloudRequests(ParkRepository repository) {
         Allowance current = allowance;
-        return repository.isAvailableForAi() && current != null && current.key.equals(repository.getAccountKey())
+        return repository.isAvailableForAi() && current != null && current.key.equals(repository.getAccountKey()) && current.mode == testMode
                 ? current.remaining : -1;
     }
 
-    private static void updateAllowance(ParkRepository repository, JSONObject response) {
+    private static void updateAllowance(ParkRepository repository, JSONObject response, TestMode mode) {
         if (!repository.isAvailableForAi()) return;
         int count = response.optInt("remaining", -1);
-        allowance = new Allowance(repository.getAccountKey(), count >= 0 && count <= 3 ? count : -1);
+        allowance = new Allowance(repository.getAccountKey(), count >= 0 && count <= 3 ? count : -1, mode);
     }
 
     public static void refreshAllowance(Context context, ParkRepository repository, Runnable completion) {
         if (!availableInBuild(context) || isMockTesting(context) || !repository.isAvailableForAi()) return;
+        TestMode mode = testingMode(context);
         IO.execute(() -> {
-            try { updateAllowance(repository, ParkingAiCloud.request(context, repository, "/v1/allowance", null)); }
+            try { updateAllowance(repository, ParkingAiCloud.request(context, repository, endpoint(mode, "allowance"), null), mode); }
             catch (Exception error) {
-                if (repository.isAvailableForAi()) allowance = new Allowance(repository.getAccountKey(), -1);
+                if (repository.isAvailableForAi()) allowance = new Allowance(repository.getAccountKey(), -1, mode);
             }
             new Handler(Looper.getMainLooper()).post(completion);
         });
     }
 
     public static boolean skipConsentNotice(Context context, ParkRepository repository) {
-        return ParkingAiUsage.skipConsentNotice(context, repository);
+        return isPaidTesting(context)
+                ? repository.isAvailableForAi() && repository.getAccountKey().equals(paidConsentAccount)
+                : ParkingAiUsage.skipConsentNotice(context, repository);
     }
 
     public static void rememberConsent(Context context, ParkRepository repository) {
-        ParkingAiUsage.rememberConsent(context, repository);
+        if (isPaidTesting(context)) {
+            if (repository.isAvailableForAi()) paidConsentAccount = repository.getAccountKey();
+        } else ParkingAiUsage.rememberConsent(context, repository);
     }
 
     public static void clearAccountData(Context context, String accountKey) {
+        if (accountKey.equals(paidConsentAccount)) paidConsentAccount = null;
         ParkingAiUsage.clear(context, accountKey);
     }
 
@@ -133,7 +160,8 @@ public final class ParkingNotesAi {
     public static void generate(Context context, List<String> photos, ParkRepository repository,
                                 VehicleStore.Vehicle vehicle, Completion completion) {
         List<String> selected = selectedPhotos(photos);
-        if (isMockTesting(context)) {
+        TestMode mode = testingMode(context);
+        if (mode == TestMode.MOCK) {
             Result demo = repository.isAvailableForAi() && !selected.isEmpty()
                     ? new Result(Status.OK, context.getString(R.string.ai_mock_example), 0, selected.size(), false)
                     : unavailable(Status.UNAVAILABLE, selected.size());
@@ -144,10 +172,10 @@ public final class ParkingNotesAi {
         IO.execute(() -> {
             Result result = unavailable(Status.UNAVAILABLE, selected.size());
             try {
-                result = analyze(context, selected, repository, vehicle);
+                result = analyze(context, selected, repository, vehicle, mode);
             } catch (Exception error) {
                 if (error instanceof InterruptedException) Thread.currentThread().interrupt();
-                if (repository.isAvailableForAi()) allowance = new Allowance(repository.getAccountKey(), -1);
+                if (repository.isAvailableForAi()) allowance = new Allowance(repository.getAccountKey(), -1, mode);
                 Log.w("ParkMarkAI", "AI request unavailable");
             }
             Result finalResult = result;
@@ -158,7 +186,7 @@ public final class ParkingNotesAi {
     }
 
     private static Result analyze(Context context, List<String> photos,
-                                  ParkRepository repository, VehicleStore.Vehicle vehicle) throws Exception {
+                                  ParkRepository repository, VehicleStore.Vehicle vehicle, TestMode mode) throws Exception {
         int total = photos.size();
         if (!availableInBuild(context)) return unavailable(Status.DISABLED, total);
         if (!repository.isAvailableForAi() || total < 1 || total > MAX_AI_PHOTOS) {
@@ -185,15 +213,15 @@ public final class ParkingNotesAi {
         }
 
         JSONObject vehicleContext = vehicle == null ? null : vehicle.aiContext();
-        String fingerprint = hash(("cloud-v1-parking-v6-three-photos:" + hashes + (vehicleContext == null ? "" : ":vehicle:" + vehicleContext))
+        String fingerprint = hash(("cloud-v1-parking-v7:" + mode + ":" + hashes + (vehicleContext == null ? "" : ":vehicle:" + vehicleContext))
                 .getBytes(StandardCharsets.UTF_8));
         Result cached = ParkingAiUsage.cached(context, repository, fingerprint, total);
         if (cached != null) return cached;
         if (!repository.isAvailableForAi()) return unavailable(Status.UNAVAILABLE, total);
         JSONObject body = new JSONObject().put("photos", images);
         if (vehicleContext != null) body.put("vehicle", vehicleContext);
-        JSONObject response = ParkingAiCloud.request(context, repository, "/v1/notes", body);
-        updateAllowance(repository, response);
+        JSONObject response = ParkingAiCloud.request(context, repository, endpoint(mode, "notes"), body);
+        updateAllowance(repository, response, mode);
         Status status;
         try { status = Status.valueOf(response.getString("status")); }
         catch (Exception error) { return unavailable(Status.UNAVAILABLE, total); }
