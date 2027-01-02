@@ -1,23 +1,9 @@
 
-# ParkMark
+# KoaMark
 
-ParkMark is a native Android application that helps users remember where they parked, navigate back to their vehicle, and manage parking timers and permits.
+KoaMark is a native Android application that helps users remember where they parked, navigate back to their vehicle, and manage parking timers and permits.
 
 Built with Java, the Android SDK, Room, and Google Maps, the application provides persistent local storage, location-based features, and automated parking reminders.
-
-## Screenshots
-
-<!-- Home: Show an active parking session with a saved location and countdown. -->
-<!-- Parking: Show saved parking details, garage information, and vehicle photos. -->
-<!-- Alerts: Show an active parking timer and parking permits. -->
-<!-- Map: Show the saved vehicle location on Google Maps. -->
-
-<p align="center">
-  <img src="docs/screenshots/home.png" width="23%" alt="Home screen"/>
-  <img src="docs/screenshots/parking.png" width="23%" alt="Parking screen"/>
-  <img src="docs/screenshots/alerts.png" width="23%" alt="Alerts screen"/>
-  <img src="docs/screenshots/map.png" width="23%" alt="Map screen"/>
-</p>
 
 ## Features
 
@@ -30,6 +16,8 @@ Built with Java, the Android SDK, Room, and Google Maps, the application provide
 - **Parking History:** Access previously saved parking sessions and their associated details.
 - **Location Sharing:** Copy and share Google Maps links for saved parking locations.
 - **Local Persistence:** Keep parking data available across application restarts.
+- **My Vehicles:** Save and select vehicle profiles synced to your account.
+- **Cloud Sync:** Restore parking records, timers, permits and vehicle profiles after signing in on another device.
 
 ## Tech Stack
 
@@ -95,7 +83,7 @@ Add your API key to the project's local `local.properties` file:
 MAPS_API_KEY=your_api_key_here
 ```
 
-Restrict the API key to the application's package name, `com.example.parkmark`, and your signing certificate's SHA-1 fingerprint.
+Restrict the API key to the application's package name, `com.rangosch.koamark`, and your signing certificate's SHA-1 fingerprint.
 
 To retrieve your SHA-1 fingerprint:
 
@@ -115,7 +103,7 @@ Do not commit API keys or `local.properties` to version control.
 
 ## Testing
 
-ParkMark includes automated tests using JUnit and Robolectric.
+KoaMark includes automated tests using JUnit and Robolectric.
 
 Test coverage includes:
 
@@ -163,7 +151,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## Privacy
 
-Parking locations, photos, notes, timers, and permits are stored locally on the device. ParkMark does not require account registration or a remote database.
+KoaMark uses Firebase Authentication with email verification. Parking records, notes, timers, permits and vehicles are stored locally and synchronized to Firestore under the signed-in account. Parking photos are not uploaded to Firestore, but local copies may be included in Android backups. AI notes are limited to authorized synthetic-data testing and are disabled in the initial public release. See [privacy policy](docs/privacy.html) and [account deletion](docs/delete-account.html).
 
 Location and notification permissions are used to support the application's parking and reminder features.
 

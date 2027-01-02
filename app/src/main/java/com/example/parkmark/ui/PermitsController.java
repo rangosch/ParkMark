@@ -112,7 +112,7 @@ public final class PermitsController {
         EditText lead = form.field("Remind me this many days before expiry (0–3650)", String.valueOf(days), InputType.TYPE_CLASS_NUMBER, 4);
         CheckBox enabled = new CheckBox(activity); enabled.setText("Send permit reminders");
         enabled.setChecked(existing == null || existing.notificationEnabled); form.content.addView(enabled);
-        form.content.addView(label("ParkMark tracks your permit. Purchase or renew the actual permit with your parking provider.", 14));
+        form.content.addView(label("KoaMark tracks your permit. Purchase or renew the actual permit with your parking provider.", 14));
         form.show(existing == null ? "Add parking permit" : "Edit / renew permit", "Save", () -> {
             String permitName = name.getText().toString().trim();
             if (permitName.isEmpty()) { name.setError("Enter a permit name."); return false; }
@@ -151,7 +151,7 @@ public final class PermitsController {
     // Confirm removal of the permit and its reminders.
     private void remove(ParkingPermit permit) {
         new MaterialAlertDialogBuilder(activity).setTitle("Remove " + permit.name + "?")
-                .setMessage("Its saved record and reminders will be removed from ParkMark.")
+                .setMessage("Its saved record and reminders will be removed from KoaMark.")
                 .setNegativeButton("Keep", null).setPositiveButton("Remove", (dialog, which) -> repository.change(dao -> {
                     dao.deletePermit(permit.id); Reminders.cancel(activity, "permit", permit.id);
                 }, error -> message.accept(error == null ? "Permit removed." : "Could not remove the permit."))).show();

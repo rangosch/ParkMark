@@ -607,7 +607,7 @@ public class MainActivity extends AppCompatActivity {
 
                     new MaterialAlertDialogBuilder(this)
                             .setTitle("Sign out?")
-                            .setMessage("You will need to sign in again to access ParkMark.")
+                            .setMessage("You will need to sign in again to access KoaMark.")
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton("Sign out",
                                     (dialog, which) -> signOut())

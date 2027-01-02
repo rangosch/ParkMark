@@ -1,4 +1,4 @@
-# ParkMark demonstration and device checks
+# KoaMark demonstration and device checks
 
 Use a Google Play / Google APIs AVD, or an Android phone. Configure a Maps SDK key and enable Location. For an emulator, use Extended Controls → Location to send a coordinate such as `28.6024, -81.2001`.
 
@@ -7,7 +7,7 @@ Use a Google Play / Google APIs AVD, or an Android phone. Configure a Maps SDK k
 1. Launch a fresh installation. Visit all four tabs and verify no fabricated address, timer, permit, or car photo appears. Map navigation and parking-detail saves must be unavailable until a location is saved.
 2. On Home, tap the location button. Grant precise or approximate location permission. Verify that New parking opens and displays draft coordinates. The previous current parking must remain unchanged until Save Parking is pressed.
 3. Tap + to add up to five optional photos. Enter the separate garage name and level, parking spot, and notes. Press Save Parking. Verify Home shows the new current parking with the garage details and photo count, then tap View current parking to see its summary and all saved thumbnails. Use Edit parking to change or clear notes. Cancel another new registration and verify the saved parking remains unchanged.
-4. Use Edit parking to add two photos, one from the camera and one from the picker. Tap each thumbnail to view it. Fill all five photo slots, verify the + tile disappears, and remove one to add a replacement. Close and reopen ParkMark; confirm both photos remain. Delete the source gallery image and confirm the imported private copy remains.
+4. Use Edit parking to add two photos, one from the camera and one from the picker. Tap each thumbnail to view it. Fill all five photo slots, verify the + tile disappears, and remove one to add a replacement. Close and reopen KoaMark; confirm both photos remain. Delete the source gallery image and confirm the imported private copy remains.
 5. Move the emulator location and tap Update Location. Verify that the new coordinates appear on the map and that the session's existing details and photos remain.
 6. Finish Parking, save a different location, then open Menu → Parking history. Check both sessions, their independent notes, historical photos, and walking directions.
 7. Deny location permission or switch off GPS. Confirm the app explains the problem without crashing or offering manual coordinate entry. Enable Location and allow permission, then tap Set location to retry.
@@ -16,11 +16,11 @@ Use a Google Play / Google APIs AVD, or an Android phone. Configure a Maps SDK k
 ## Timers and notifications
 
 1. Set a timer for **2 minutes**, with a reminder **1 minute** before expiry. Enable notifications and precise alarms from Reminder settings when available.
-2. Check the countdown on both Home and Alerts. Put ParkMark in the background; verify an advance reminder and then an expiry notification. Tap the notification and verify it opens Alerts.
+2. Check the countdown on both Home and Alerts. Put KoaMark in the background; verify an advance reminder and then an expiry notification. Tap the notification and verify it opens Alerts.
 3. Open **Modify time**: verify only one of Set total remaining time / Add time / Remove time can be selected. Check editable defaults of 30 minutes and a 10-minute reminder. Reject an addition beyond 24 hours and removal beyond the time left; accept setting the total to 1440 minutes. Shorten a timer and adjust its reminder if necessary, then verify the former deadline does not send a stale alert. Cancel a timer and verify neither notification is sent. Finishing Parking must also cancel its alarms.
 4. Start a longer timer, close the app, reopen it, and check that the original absolute deadline is retained. Reboot the emulator and check reminder rescheduling.
 5. Deny notification permission and exact alarm access separately. The app must still save the timer, display the permission/timing limitation, and keep a correct countdown. Re-enable permissions through Reminder settings.
-6. Android force-stop suspends app alarms; after a force-stop test, reopen ParkMark before expecting reminders to resume.
+6. Android force-stop suspends app alarms; after a force-stop test, reopen KoaMark before expecting reminders to resume.
 
 ## Parking permits and retention
 

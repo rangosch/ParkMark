@@ -17,7 +17,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="ParkMark"
+            android:text="KoaMark"
             android:textColor="@color/black"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -30,7 +30,7 @@
             android:src="@drawable/ic_location"
             android:padding="25dp"
             android:scaleType="fitCenter"
-            android:contentDescription="ParkMark logo"
+            android:contentDescription="KoaMark logo"
             app:tint="@color/black" />
 
         <TextView
@@ -46,7 +46,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="24dp"
-            android:text="Get started with ParkMark"
+            android:text="Get started with KoaMark"
             android:textColor="#666666"
             android:textSize="14sp" />
 

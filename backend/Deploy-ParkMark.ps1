@@ -13,8 +13,8 @@ if ($BackendUrl -notmatch '^https://parkmark-ai\.[a-z0-9-]+\.workers\.dev$') { t
 if ($AccountId -and $AccountId -notmatch '^[a-fA-F0-9]{32}$') { throw "Invalid Cloudflare account ID." }
 $root = Split-Path -Parent $PSScriptRoot
 $google = Get-Content -LiteralPath (Join-Path $root "app\google-services.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-$client = @($google.client | Where-Object { $_.client_info.android_client_info.package_name -eq "com.example.parkmark" })
-if ($client.Count -ne 1) { throw "Expected exactly one ParkMark Android client." }
+$client = @($google.client | Where-Object { $_.client_info.android_client_info.package_name -eq "com.rangosch.koamark" })
+if ($client.Count -ne 1) { throw "Expected exactly one KoaMark Android client." }
 $id = [string]$google.project_info.project_id
 $number = [string]$google.project_info.project_number
 $app = [string]$client[0].client_info.mobilesdk_app_id
@@ -62,11 +62,11 @@ try {
         try {
             $raw = & curl.exe --fail --silent --show-error --max-time 15 "$BackendUrl/health"
             if ($LASTEXITCODE -eq 0) { $health = $raw | ConvertFrom-Json }
-            if ($health.revision -eq "auth-redirect-v2") { break }
+            if ($health.revision -eq "vehicle-context-v5") { break }
         } catch { }
         Start-Sleep -Seconds 3
     }
-    if (!$health -or $health.revision -ne "auth-redirect-v2") { throw "Deployed, but could not verify the new revision at $BackendUrl/health. Check Wrangler output." }
+    if (!$health -or $health.revision -ne "vehicle-context-v5") { throw "Deployed, but could not verify the new revision at $BackendUrl/health. Check Wrangler output." }
     Write-Host "Verified Worker revision: $($health.revision). Requested mode: $Mode. No Android rebuild needed."
 } finally {
     Pop-Location

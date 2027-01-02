@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ParkMark"
+rootProject.name = "KoaMark"
 include(":app")

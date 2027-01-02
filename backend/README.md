@@ -1,4 +1,4 @@
-# ParkMark AI worker
+# KoaMark AI worker
 
 Cloudflare Workers API for the existing Android cloud client. Uses Firebase ID
 tokens, Firebase App Check, a tester UID allowlist and a SQLite Durable Object
@@ -19,7 +19,7 @@ signature checks and prevents API-key forwarding. No Android rebuild needed.
 
 ## Deploy to the existing Worker (Windows PowerShell)
 
-From the ParkMark repository root, with Node 22.19+ (Node 24 recommended),
+From the KoaMark repository root, with Node 22.19+ (Node 24 recommended),
 the existing app/google-services.json, and the existing Wrangler login:
 
 ```powershell

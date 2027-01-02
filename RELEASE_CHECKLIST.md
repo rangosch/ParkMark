@@ -17,7 +17,7 @@ Before publishing the account deletion page, confirm the support mailbox works, 
 - Test in-app deletion using a disposable verified test account with cloud parking, permit and vehicle records and local photos. Verify Firestore, Authentication, local state, sign-in failure and a second device; check offline/failed-deletion behavior.
 - Decide whether local photos should be excluded from Android backup, and align the privacy text with the final implementation.
 - Keep Firestore rules restricted to each verified account; verify deployed rules, not only the checked-in file.
-- Register the new application ID `com.rangosch.koamark` in the existing Firebase project, add the signing fingerprints and download the updated Android configuration before changing Gradle.
+- The new application ID `com.rangosch.koamark` is registered in the existing Firebase project and the Android config and Gradle are updated. Verify debug signing fingerprints and add the Google Play app-signing fingerprints when available; build and test the new app.
 - Verify Google Maps restrictions, release App Check / Play Integrity, and any debug backend app ID binding.
 - Publish the two HTML pages over HTTPS, verify they are reachable without authentication, and add the privacy policy link inside the app and both URLs in Play Console.
 

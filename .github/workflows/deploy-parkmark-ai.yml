@@ -1,4 +1,4 @@
-name: Deploy ParkMark AI
+name: Deploy KoaMark AI
 
 on:
   push:

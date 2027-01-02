@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.parkmark"
+        applicationId = "com.rangosch.koamark"
         minSdk = 24
         targetSdk = 37
         versionCode = 1

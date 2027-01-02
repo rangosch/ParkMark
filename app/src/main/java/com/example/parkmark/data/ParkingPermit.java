@@ -6,7 +6,7 @@ import androidx.room.ForeignKey;
 import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
-// Store one record from the ParkMark design's relational model.
+// Store one record from the KoaMark design's relational model.
 @Entity(tableName = "parking_permits", foreignKeys = @ForeignKey(
         entity = UserProfile.class, parentColumns = "id", childColumns = "userId",
         onDelete = ForeignKey.CASCADE), indices = @Index("userId"))

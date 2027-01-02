@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ParkMark</string>
+    <string name="app_name">KoaMark</string>
     <string name="open_menu">Open menu</string>
     <string name="no_parking_location_saved">No parking location saved</string>
     <string name="navigate_to_car">Navigate to Car</string>
